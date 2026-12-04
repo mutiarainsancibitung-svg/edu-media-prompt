@@ -20,6 +20,14 @@ function handleAdminDashboard(payload) {
     var allLogs = dbReadTail('audit_logs', 100, readOpts);
     var globalDeviceLimit = getGlobalDeviceLimit(settingsMap);
     var schemaStatus = checkDatabaseSchemaSyncStatus(readOpts.bypassCache);
+    var emailQuotaRemaining = null;
+    var emailQuotaError = '';
+    try {
+      emailQuotaRemaining = Number(MailApp.getRemainingDailyQuota());
+      if (isNaN(emailQuotaRemaining)) emailQuotaRemaining = null;
+    } catch (quotaErr) {
+      emailQuotaError = quotaErr.message || String(quotaErr);
+    }
 
     var userById = {};
     var referralCounts = {};
@@ -161,6 +169,9 @@ function handleAdminDashboard(payload) {
         adminNote: String(verification.admin_note || ''),
         reviewedBy: reviewer ? String(reviewer.email || '') : '',
         reviewedAt: String(verification.reviewed_at || ''),
+        decisionEmailSent: String(verification.decision_email_sent || '') === '1',
+        decisionEmailError: String(verification.decision_email_error || ''),
+        decisionEmailSentAt: String(verification.decision_email_sent_at || ''),
         createdAt: String(verification.created_at || '')
       });
     }
@@ -193,6 +204,19 @@ function handleAdminDashboard(payload) {
       devicePolicy: {
         maxDevicesPerUser: globalDeviceLimit,
         options: [1, 2, 3, 5, 0]
+      },
+      emailQuota: {
+        available: emailQuotaRemaining !== null,
+        remaining: emailQuotaRemaining,
+        checkedAt: formatWibDateTime(),
+        status: emailQuotaRemaining === null
+          ? 'unavailable'
+          : emailQuotaRemaining <= 0
+          ? 'empty'
+          : emailQuotaRemaining <= 10
+          ? 'low'
+          : 'available',
+        error: emailQuotaError
       },
       stats: {
         totalUsers: totalUsers,

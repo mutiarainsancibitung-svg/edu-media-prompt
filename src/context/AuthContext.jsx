@@ -73,6 +73,7 @@ function clearSessionToken(portal) {
       sessionStorage.removeItem('edu_prompt_admin_dash_cache_v1');
       sessionStorage.removeItem('edu_prompt_admin_dash_cache_v2');
       sessionStorage.removeItem('edu_prompt_admin_dash_cache_v3');
+      sessionStorage.removeItem('edu_prompt_admin_dash_cache_v4');
     }
     // Pertahankan deviceToken agar aturan device binding tetap konsisten seperti cookie MIM_DEVICE
   } catch {

@@ -1,7 +1,7 @@
 import React from 'react';
 import { motion } from 'framer-motion';
 
-export default function StatCard({ label, value, icon: Icon = null, accent = 'orange', delay = 0 }) {
+export default function StatCard({ label, value, hint = '', icon: Icon = null, accent = 'orange', delay = 0 }) {
   const accents = {
     orange: 'bg-[#2563EB] text-white',
     emerald: 'bg-emerald-600 text-white',
@@ -20,6 +20,7 @@ export default function StatCard({ label, value, icon: Icon = null, accent = 'or
       <div className="min-w-0">
         <div className="text-xs font-bold text-[#64748B]">{label}</div>
         <div className="text-2xl sm:text-3xl font-black text-[#0F172A] tracking-tight mt-1">{value}</div>
+        {hint ? <div className="text-[11px] text-[#64748B] mt-1 leading-snug">{hint}</div> : null}
       </div>
       {Icon ? (
         <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 shadow-xs ${accents[accent] || accents.orange}`}>

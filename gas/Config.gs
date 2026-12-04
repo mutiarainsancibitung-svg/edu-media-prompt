@@ -120,6 +120,9 @@ var SHEET_SCHEMAS = {
     'admin_note',
     'reviewed_by',
     'reviewed_at',
+    'decision_email_sent',
+    'decision_email_error',
+    'decision_email_sent_at',
     'created_at'
   ]
 };

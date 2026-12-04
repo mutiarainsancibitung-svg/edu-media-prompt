@@ -289,7 +289,7 @@ function upgradeDatabaseSchema() {
     return {
       sheets: summary,
       migratedDeviceOverrides: migratedDeviceOverrides,
-      schemaVersion: '2026.12.1'
+      schemaVersion: '2026.12.2'
     };
   });
 }

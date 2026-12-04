@@ -58,7 +58,7 @@ import Modal from '../../components/ui/Modal';
 import ConfirmModal from '../../components/ui/ConfirmModal';
 import { InputField, SelectField, TextareaField } from '../../components/ui/FormFields';
 
-const DASH_CACHE_KEY = 'edu_prompt_admin_dash_cache_v3';
+const DASH_CACHE_KEY = 'edu_prompt_admin_dash_cache_v4';
 
 const DEVICE_LIMIT_CHOICES = [
   { value: 1, title: '1 Perangkat', desc: 'Ketat (Single Device)' },
@@ -71,6 +71,7 @@ const DEVICE_LIMIT_CHOICES = [
 const EMPTY_DASHBOARD = {
   schemaStatus: { needsUpgrade: false, outdatedCount: 0, missingBySheet: {} },
   devicePolicy: { maxDevicesPerUser: 1, options: [1, 2, 3, 5, 0] },
+  emailQuota: { available: false, remaining: null, checkedAt: '', status: 'unavailable', error: '' },
   stats: { totalUsers: 0, activeUsers: 0, availableCodes: 0, activeDevices: 0, totalReferrals: 0, pendingVerifications: 0 },
   users: [],
   codes: [],
@@ -218,6 +219,7 @@ export default function AdminDashboardPage() {
           const nextData = {
             schemaStatus: res.data.schemaStatus || EMPTY_DASHBOARD.schemaStatus,
             devicePolicy: res.data.devicePolicy || { maxDevicesPerUser: 1, options: [1, 2, 3, 5, 0] },
+            emailQuota: res.data.emailQuota || EMPTY_DASHBOARD.emailQuota,
             stats: res.data.stats || EMPTY_DASHBOARD.stats,
             users: res.data.users || [],
             codes: res.data.codes || [],
@@ -716,13 +718,36 @@ export default function AdminDashboardPage() {
         </section>
 
         {/* KPI ROW */}
-        <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+        <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
           <StatCard label="Total Pengguna" value={dashboard.stats.totalUsers} icon={Users} accent="orange" />
           <StatCard label="Pengguna Aktif" value={dashboard.stats.activeUsers} icon={UserCheck} accent="emerald" delay={0.04} />
           <StatCard label="Kode Tersedia" value={dashboard.stats.availableCodes} icon={Ticket} accent="sky" delay={0.08} />
           <StatCard label="Perangkat Aktif" value={dashboard.stats.activeDevices} icon={Smartphone} accent="amber" delay={0.12} />
           <StatCard label="Total Referral" value={dashboard.stats.totalReferrals} icon={Share2} accent="violet" delay={0.16} />
+          <StatCard
+            label="Kuota Email Tersisa"
+            value={dashboard.emailQuota?.available ? dashboard.emailQuota.remaining : '—'}
+            hint={dashboard.emailQuota?.available
+              ? `penerima tersisa · cek ${dashboard.emailQuota.checkedAt || 'sekarang'}`
+              : 'Kuota MailApp belum dapat dibaca'}
+            icon={MailCheck}
+            accent={dashboard.emailQuota?.status === 'available' ? 'emerald' : 'amber'}
+            delay={0.2}
+          />
         </section>
+
+        {dashboard.emailQuota?.status === 'low' || dashboard.emailQuota?.status === 'empty' ? (
+          <NoticeBanner
+            type={dashboard.emailQuota.status === 'empty' ? 'error' : 'warning'}
+            title={dashboard.emailQuota.status === 'empty' ? 'Kuota Email Hari Ini Habis' : 'Kuota Email Hampir Habis'}
+          >
+            Tersisa <strong>{dashboard.emailQuota.remaining}</strong> penerima email. Email undangan dan hasil verifikasi yang melebihi kuota tidak akan terkirim sampai kuota MailApp tersedia kembali.
+          </NoticeBanner>
+        ) : dashboard.emailQuota?.status === 'unavailable' ? (
+          <NoticeBanner type="warning" title="Kuota Email Tidak Dapat Dibaca">
+            {dashboard.emailQuota.error || 'Pastikan izin pengiriman email MailApp sudah disetujui pada deployment Apps Script.'}
+          </NoticeBanner>
+        ) : null}
 
         {/* PENGATURAN PERANGKAT (MULTI-DEVICE GLOBAL) */}
         <section>
@@ -1768,6 +1793,13 @@ export default function AdminDashboardPage() {
                               <Badge tone={statusTone}>{statusLabel}</Badge>
                               {item.adminNote ? <div className="text-[11px] text-[#64748B] mt-1 max-w-[220px]">{item.adminNote}</div> : null}
                               {item.reviewedAt ? <div className="text-[11px] text-[#94A3B8] mt-1">{item.reviewedAt}</div> : null}
+                              {!isPending ? (
+                                <div className={`text-[11px] font-bold mt-1 ${item.decisionEmailSent ? 'text-emerald-700' : 'text-amber-700'}`}>
+                                  {item.decisionEmailSent
+                                    ? `Email terkirim${item.decisionEmailSentAt ? ` · ${item.decisionEmailSentAt}` : ''}`
+                                    : `Email belum terkirim${item.decisionEmailError ? ` · ${item.decisionEmailError}` : ''}`}
+                                </div>
+                              ) : null}
                             </td>
                             <td className="px-4 py-3">
                               {isPending ? (
@@ -1787,8 +1819,13 @@ export default function AdminDashboardPage() {
                                             ...getCredentials('admin'),
                                             verificationId: item.id,
                                             status: 'approved',
+                                            appOrigin: window.location.origin,
                                           });
-                                          showToast(res.message || 'Pembayaran disetujui.');
+                                          showToast(
+                                            res.message || 'Pembayaran disetujui.',
+                                            res.data?.emailSent ? 'success' : 'error',
+                                            5200
+                                          );
                                           await loadDashboard({ forceRefresh: true });
                                         },
                                       })
@@ -1811,8 +1848,13 @@ export default function AdminDashboardPage() {
                                             ...getCredentials('admin'),
                                             verificationId: item.id,
                                             status: 'rejected',
+                                            appOrigin: window.location.origin,
                                           });
-                                          showToast(res.message || 'Pengajuan ditolak.');
+                                          showToast(
+                                            res.message || 'Pengajuan ditolak.',
+                                            res.data?.emailSent ? 'success' : 'error',
+                                            5200
+                                          );
                                           await loadDashboard({ forceRefresh: true });
                                         },
                                       })
@@ -1821,8 +1863,39 @@ export default function AdminDashboardPage() {
                                     Tolak
                                   </Button>
                                 </div>
+                              ) : item.decisionEmailSent ? (
+                                <div className="text-right text-[11px] font-bold text-emerald-700">Email keputusan terkirim</div>
                               ) : (
-                                <div className="text-right text-[11px] text-[#94A3B8]">Selesai ditinjau</div>
+                                <Button
+                                  size="xs"
+                                  variant="soft"
+                                  icon={MailCheck}
+                                  onClick={() =>
+                                    runConfirmedAction({
+                                      title: 'Kirim Ulang Email Keputusan',
+                                      message: `Kirim ulang email status ${statusLabel.toLowerCase()} kepada ${item.email}?`,
+                                      confirmLabel: 'Kirim Ulang',
+                                      variant: 'primary',
+                                      onConfirm: async () => {
+                                        const res = await callBackend('admin_review_payment_verification', {
+                                          ...getCredentials('admin'),
+                                          verificationId: item.id,
+                                          status: item.status,
+                                          adminNote: item.adminNote || '',
+                                          appOrigin: window.location.origin,
+                                        });
+                                        showToast(
+                                          res.message || 'Email keputusan diproses.',
+                                          res.data?.emailSent ? 'success' : 'error',
+                                          5200
+                                        );
+                                        await loadDashboard({ forceRefresh: true });
+                                      },
+                                    })
+                                  }
+                                >
+                                  Kirim Ulang Email
+                                </Button>
                               )}
                             </td>
                           </tr>

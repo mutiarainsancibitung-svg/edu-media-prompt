@@ -79,6 +79,16 @@ function handleAdminReviewPaymentVerification(payload) {
       return jsonError('VALIDATION_ERROR', 'ID pengajuan atau keputusan verifikasi tidak valid.');
     }
 
+    ensureSheetsExist();
+    var verification = dbFindOne('payment_verifications', function (row) {
+      return Number(row.id) === verificationId;
+    });
+    if (!verification) {
+      return jsonError('NOT_FOUND', 'Pengajuan verifikasi tidak ditemukan.');
+    }
+
+    var reviewedAt = formatWibDateTime();
+
     var updated = withDbLock(function () {
       return dbUpdateWhere('payment_verifications', function (row) {
         return Number(row.id) === verificationId;
@@ -86,7 +96,7 @@ function handleAdminReviewPaymentVerification(payload) {
         row.status = newStatus;
         row.admin_note = adminNote;
         row.reviewed_by = String(auth.user.id);
-        row.reviewed_at = formatWibDateTime();
+        row.reviewed_at = reviewedAt;
         return row;
       });
     });
@@ -95,14 +105,55 @@ function handleAdminReviewPaymentVerification(payload) {
       return jsonError('NOT_FOUND', 'Pengajuan verifikasi tidak ditemukan.');
     }
 
+    var emailSent = false;
+    var emailError = '';
+    var baseUrl = getAllowedAppBaseUrl(payload.appOrigin);
+    try {
+      sendPaymentVerificationDecisionEmail({
+        to: normalizeEmail(verification.email),
+        fullName: String(verification.full_name || 'Pengguna'),
+        status: newStatus,
+        adminNote: adminNote,
+        reviewedAt: reviewedAt,
+        appName: getAppSetting('app_name', CONFIG_DEFAULTS.DEFAULT_APP_NAME),
+        verificationUrl: baseUrl ? baseUrl + '/verification' : ''
+      });
+      emailSent = true;
+    } catch (mailErr) {
+      emailError = mailErr.message || String(mailErr);
+    }
+
+    withDbLock(function () {
+      return dbUpdateWhere('payment_verifications', function (row) {
+        return Number(row.id) === verificationId;
+      }, function (row) {
+        row.decision_email_sent = emailSent ? '1' : '0';
+        row.decision_email_error = emailError;
+        row.decision_email_sent_at = emailSent ? reviewedAt : '';
+        return row;
+      });
+    });
+
     writeAuditLog(auth.user.id, 'payment_verification_' + newStatus, null, {
       verification_id: verificationId,
+      email: String(verification.email || ''),
+      email_sent: emailSent,
+      email_error: emailError || null,
       note: adminNote || null
     });
 
-    return jsonOk({ id: verificationId, status: newStatus }, newStatus === 'approved'
+    var decisionMessage = newStatus === 'approved'
       ? 'Pembayaran disetujui.'
-      : 'Pengajuan pembayaran ditolak.');
+      : 'Pengajuan pembayaran ditolak.';
+    return jsonOk({
+      id: verificationId,
+      status: newStatus,
+      email: String(verification.email || ''),
+      emailSent: emailSent,
+      emailError: emailError
+    }, emailSent
+      ? decisionMessage + ' Email keputusan telah dikirim ke pengguna.'
+      : decisionMessage + ' Status tersimpan, tetapi email gagal dikirim.');
   } catch (err) {
     return jsonError(err.code || 'ERROR', err.message || 'Gagal memperbarui status verifikasi.');
   }

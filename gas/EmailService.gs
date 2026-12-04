@@ -219,3 +219,52 @@ function sendAccessInvitationEmail(opts) {
     htmlBody: buildEmailShell(appName, 'Undangan Pendaftaran', bodyHtml)
   });
 }
+
+function sendPaymentVerificationDecisionEmail(opts) {
+  var appName = opts.appName || CONFIG_DEFAULTS.DEFAULT_APP_NAME;
+  var approved = String(opts.status || '').toLowerCase() === 'approved';
+  var safeName = escapeHtmlEmail(opts.fullName || 'Pengguna');
+  var safeNote = escapeHtmlEmail(opts.adminNote || '');
+  var safeReviewedAt = escapeHtmlEmail(opts.reviewedAt || formatWibDateTime());
+  var safeVerificationUrl = escapeHtmlEmail(opts.verificationUrl || '');
+  var statusLabel = approved ? 'DITERIMA' : 'DITOLAK';
+  var statusColor = approved ? '#047857' : '#be123c';
+  var statusBg = approved ? '#ecfdf5' : '#fff1f2';
+  var statusBorder = approved ? '#a7f3d0' : '#fecdd3';
+
+  var actionHtml = '';
+  if (!approved && safeVerificationUrl) {
+    actionHtml =
+      '<div style="margin:22px 0;text-align:center;">' +
+      '<a href="' + safeVerificationUrl + '" style="display:inline-block;background:#2563eb;color:#ffffff;text-decoration:none;font-weight:700;padding:13px 24px;border-radius:12px;font-size:14px;">Kirim Ulang Bukti Pembayaran</a>' +
+      '</div>';
+  }
+
+  var bodyHtml =
+    '<p>Halo <strong>' + safeName + '</strong>,</p>' +
+    '<p>Administrator telah selesai memeriksa pengajuan dan bukti pembayaran Anda di <strong>' + escapeHtmlEmail(appName) + '</strong>.</p>' +
+    '<div style="margin:18px 0;padding:18px;background:' + statusBg + ';border:1px solid ' + statusBorder + ';border-radius:12px;text-align:center;">' +
+    '<div style="font-size:11px;font-weight:700;color:#475569;letter-spacing:1px;text-transform:uppercase;">Status Verifikasi Pembayaran</div>' +
+    '<div style="font-size:24px;font-weight:900;color:' + statusColor + ';margin-top:7px;">' + statusLabel + '</div>' +
+    '<div style="font-size:12px;color:#64748b;margin-top:7px;">Ditinjau pada ' + safeReviewedAt + ' WIB</div>' +
+    '</div>' +
+    (approved
+      ? '<p>Pembayaran Anda telah dinyatakan valid. Simpan email ini sebagai konfirmasi bahwa proses verifikasi telah selesai.</p>'
+      : '<p>Pengajuan Anda belum dapat diterima. Silakan periksa kembali data dan bukti pembayaran, lalu kirim pengajuan baru.</p>') +
+    (safeNote ? '<div style="margin:16px 0;padding:14px;background:#f8fafc;border-left:4px solid #94a3b8;border-radius:8px;"><strong>Catatan admin:</strong><br>' + safeNote + '</div>' : '') +
+    actionHtml;
+
+  var plainText =
+    'Halo ' + (opts.fullName || 'Pengguna') + ',\n\n' +
+    'Status verifikasi pembayaran Anda di ' + appName + ': ' + statusLabel + '\n' +
+    'Ditinjau pada: ' + (opts.reviewedAt || formatWibDateTime()) + ' WIB\n' +
+    (opts.adminNote ? 'Catatan admin: ' + opts.adminNote + '\n' : '') +
+    (!approved && opts.verificationUrl ? 'Kirim ulang bukti: ' + opts.verificationUrl + '\n' : '');
+
+  MailApp.sendEmail({
+    to: opts.to,
+    subject: '[' + appName + '] Verifikasi Pembayaran ' + (approved ? 'Diterima' : 'Ditolak'),
+    body: plainText,
+    htmlBody: buildEmailShell(appName, 'Hasil Verifikasi Pembayaran', bodyHtml)
+  });
+}

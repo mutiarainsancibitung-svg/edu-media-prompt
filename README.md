@@ -30,6 +30,8 @@ Aplikasi web **Edu-Prompt Media** hasil migrasi dari PHP + MySQL menjadi arsitek
 
 - Halaman publik tersedia di `/verification` dan alias `/verfication` untuk mengirim Nama Lengkap, Email, Nama Perangkat, Instansi, dan Bukti Pembayaran.
 - Bukti pembayaran disimpan secara privat di subfolder Drive `Bukti_Pembayaran`; statusnya muncul di tab **Verifikasi Pembayaran** pada portal `/admin`.
+- Saat admin menyetujui atau menolak pembayaran, sistem otomatis mengirim email keputusan kepada pendaftar dan menyediakan tombol kirim ulang bila pengiriman gagal.
+- Dashboard admin menampilkan sisa kuota penerima email harian dari `MailApp.getRemainingDailyQuota()` serta peringatan ketika kuota menipis atau habis.
 - Kode undangan tunggal maupun massal otomatis mengirim email berisi link `/register` yang sudah mengisi email dan kode aktivasi.
 - Pada instalasi lama, jalankan **Update Struktur Database** dari portal admin setelah memperbarui Apps Script.
 
