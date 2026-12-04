@@ -80,8 +80,11 @@ export default function Step2Audience({ state, updateState, onBack, onNext }) {
         </div>
       ) : (
         <div className="space-y-6">
-          <div className="space-y-2.5">
-            <div className="text-xs font-bold text-[#0F172A]">Kategori Jenjang Pendidikan</div>
+          <div className="space-y-3 rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 sm:p-5">
+            <div className="flex items-center gap-2 text-sm font-extrabold text-[#0F172A]">
+              <span className="w-6 h-6 rounded-full bg-[#2563EB] text-white text-xs flex items-center justify-center">1</span>
+              Pilih jenjang pendidikan
+            </div>
             <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5">
               {JENJANG_KEYS.map((kat) => {
                 const active = state.jenjangKategori === kat;
@@ -104,8 +107,14 @@ export default function Step2Audience({ state, updateState, onBack, onNext }) {
           </div>
 
           {state.jenjangKategori === 'Perguruan Tinggi' ? (
-            <div className="space-y-2.5">
-              <div className="text-xs font-bold text-[#0F172A]">Program Studi / Jenjang Akademik</div>
+            <div className="space-y-3 rounded-2xl border border-amber-300 bg-amber-50/70 p-4 sm:p-5">
+              <div>
+                <div className="flex items-center gap-2 text-sm font-extrabold text-amber-900">
+                  <span className="w-6 h-6 rounded-full bg-amber-500 text-white text-xs flex items-center justify-center">2</span>
+                  Pilih jenjang program
+                </div>
+                <p className="text-xs text-amber-700 mt-1 ml-8">Pilih diploma, sarjana, magister, doktor, atau program profesi.</p>
+              </div>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                 {PT_PROGRAMS.map((prog) => {
                   const active = state.programPerguruanTinggi === prog;
@@ -128,11 +137,14 @@ export default function Step2Audience({ state, updateState, onBack, onNext }) {
             </div>
           ) : null}
 
-          <div className="space-y-2.5">
-            <div className="text-xs font-bold text-[#0F172A]">
-              {state.jenjangKategori === 'Perguruan Tinggi' ? 'Pilih Semester' : 'Pilih Kelas / Tingkatan'}
+          <div className="space-y-3 rounded-2xl border border-orange-200 bg-orange-50/65 p-4 sm:p-5">
+            <div className="flex items-center gap-2 text-sm font-extrabold text-orange-900">
+              <span className="w-6 h-6 rounded-full bg-orange-500 text-white text-xs flex items-center justify-center">
+                {state.jenjangKategori === 'Perguruan Tinggi' ? '3' : '2'}
+              </span>
+              {state.jenjangKategori === 'Perguruan Tinggi' ? 'Pilih semester' : 'Pilih kelas / tingkatan'}
             </div>
-            <div className="flex flex-wrap gap-2">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
               {classes.map((cls) => {
                 const active = state.jenjang === cls;
                 return (
@@ -140,7 +152,7 @@ export default function Step2Audience({ state, updateState, onBack, onNext }) {
                     key={cls}
                     type="button"
                     onClick={() => updateState({ jenjang: cls })}
-                    className={`rounded-xl border px-4 py-2 text-xs font-extrabold transition-all ${
+                    className={`rounded-xl border px-4 py-2.5 text-xs font-extrabold transition-all text-center ${
                       active
                         ? 'bg-[#0F172A] text-white border-[#0F172A] shadow-xs'
                         : 'bg-white text-[#1E293B] border-[#E2E8F0] hover:border-[#2563EB]/50 hover:bg-[#F8FAFC]'

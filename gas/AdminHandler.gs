@@ -7,6 +7,7 @@
 function handleAdminDashboard(payload) {
   try {
     var auth = requireAuthenticatedSession(payload.sessionToken, payload.deviceToken, ['admin']);
+    ensureSheetsExist();
     var readOpts = { bypassCache: Boolean(payload.forceRefresh) };
     if (readOpts.bypassCache) {
       _MEM_TABLES = {};
@@ -14,6 +15,7 @@ function handleAdminDashboard(payload) {
     var allUsers = dbReadAll('users', readOpts);
     var allDevices = dbReadAll('device_bindings', readOpts);
     var allCodes = dbReadAll('access_codes', readOpts);
+    var allVerifications = dbReadAll('payment_verifications', readOpts);
     var settingsMap = getAllAppSettingsMap(readOpts);
     var allLogs = dbReadTail('audit_logs', 100, readOpts);
     var globalDeviceLimit = getGlobalDeviceLimit(settingsMap);
@@ -139,6 +141,35 @@ function handleAdminDashboard(payload) {
       return String(b.createdAt).localeCompare(String(a.createdAt));
     });
 
+    var pendingVerifications = 0;
+    var verificationItems = [];
+    for (var v = 0; v < allVerifications.length; v++) {
+      var verification = allVerifications[v];
+      var verificationStatus = String(verification.status || 'pending');
+      if (verificationStatus === 'pending') pendingVerifications++;
+      var reviewer = userById[String(verification.reviewed_by)] || null;
+      verificationItems.push({
+        id: Number(verification.id),
+        fullName: String(verification.full_name || ''),
+        email: String(verification.email || ''),
+        deviceName: String(verification.device_name || ''),
+        institution: String(verification.institution || ''),
+        proofFileName: String(verification.proof_file_name || ''),
+        proofMimeType: String(verification.proof_mime_type || ''),
+        proofUrl: String(verification.proof_url || ''),
+        status: verificationStatus,
+        adminNote: String(verification.admin_note || ''),
+        reviewedBy: reviewer ? String(reviewer.email || '') : '',
+        reviewedAt: String(verification.reviewed_at || ''),
+        createdAt: String(verification.created_at || '')
+      });
+    }
+    verificationItems.sort(function (a, b) {
+      if (a.status === 'pending' && b.status !== 'pending') return -1;
+      if (a.status !== 'pending' && b.status === 'pending') return 1;
+      return String(b.createdAt).localeCompare(String(a.createdAt));
+    });
+
     allLogs.sort(function (a, b) {
       return String(b.created_at).localeCompare(String(a.created_at));
     });
@@ -168,10 +199,12 @@ function handleAdminDashboard(payload) {
         activeUsers: activeUsers,
         availableCodes: availableCodes,
         activeDevices: activeDevices,
-        totalReferrals: totalReferrals
+        totalReferrals: totalReferrals,
+        pendingVerifications: pendingVerifications
       },
       users: normalUsers.slice(0, 500),
       codes: codeItems.slice(0, 200),
+      verifications: verificationItems.slice(0, 300),
       logs: logItems
     });
   } catch (err) {
@@ -215,14 +248,47 @@ function handleAdminCreateCode(payload) {
         created_at: nowStr
       });
 
+      var baseUrl = getAllowedAppBaseUrl(payload.appOrigin);
+      var registrationUrl = baseUrl && assignedEmail
+        ? baseUrl + '/register?email=' + encodeURIComponent(assignedEmail) + '&code=' + encodeURIComponent(code)
+        : '';
+      var verificationUrl = baseUrl ? baseUrl + '/verfication' : '';
+      var emailSent = false;
+      var emailError = '';
+      if (assignedEmail) {
+        try {
+          sendAccessInvitationEmail({
+            to: assignedEmail,
+            appName: getAppSetting('app_name', CONFIG_DEFAULTS.DEFAULT_APP_NAME),
+            accessCode: code,
+            expiresLabel: expiresAt ? expiresAt + ' WIB' : 'Tanpa batas waktu',
+            registrationUrl: registrationUrl,
+            verificationUrl: verificationUrl
+          });
+          emailSent = true;
+        } catch (mailErr) {
+          emailError = mailErr.message || String(mailErr);
+        }
+      }
+
       writeAuditLog(auth.user.id, 'access_code_created', null, {
         assigned_email: assignedEmail || null,
-        expires_days: days
+        expires_days: days,
+        email_sent: emailSent
       });
 
       return jsonOk(
-        { code: code, assignedEmail: assignedEmail, expiresAt: expiresAt },
-        'Kode aktivasi berhasil dibuat dan dienkripsi.'
+        {
+          code: code,
+          assignedEmail: assignedEmail,
+          expiresAt: expiresAt,
+          registrationUrl: registrationUrl,
+          emailSent: emailSent,
+          emailError: emailError
+        },
+        assignedEmail && emailSent
+          ? 'Kode dibuat. Link pendaftaran dan kode undangan telah dikirim ke email tujuan.'
+          : 'Kode aktivasi berhasil dibuat dan dienkripsi.'
       );
     });
   } catch (err) {
@@ -314,11 +380,55 @@ function handleAdminCreateBulkCodes(payload) {
         dbInsertMany('access_codes', recordsToInsert);
       }
 
+      var baseUrl = getAllowedAppBaseUrl(payload.appOrigin);
+      var verificationUrl = baseUrl ? baseUrl + '/verfication' : '';
+      var appName = getAppSetting('app_name', CONFIG_DEFAULTS.DEFAULT_APP_NAME);
+      var remainingQuota = 100;
+      try {
+        if (typeof MailApp.getRemainingDailyQuota === 'function') {
+          remainingQuota = MailApp.getRemainingDailyQuota();
+        }
+      } catch (quotaErr) {
+        // Gunakan batas aman bawaan bila kuota tidak tersedia pada environment test.
+      }
+      var emailsSent = 0;
+      var emailsFailed = 0;
+      for (var e = 0; e < createdCodes.length; e++) {
+        var invitation = createdCodes[e];
+        invitation.registrationUrl = baseUrl
+          ? baseUrl + '/register?email=' + encodeURIComponent(invitation.email) + '&code=' + encodeURIComponent(invitation.code)
+          : '';
+        invitation.emailSent = false;
+        invitation.emailError = '';
+        if (emailsSent >= remainingQuota) {
+          invitation.emailError = 'Kuota email harian MailApp habis.';
+          emailsFailed++;
+          continue;
+        }
+        try {
+          sendAccessInvitationEmail({
+            to: invitation.email,
+            appName: appName,
+            accessCode: invitation.code,
+            expiresLabel: expiresAt ? expiresAt + ' WIB' : 'Tanpa batas waktu',
+            registrationUrl: invitation.registrationUrl,
+            verificationUrl: verificationUrl
+          });
+          invitation.emailSent = true;
+          emailsSent++;
+        } catch (mailErr) {
+          invitation.emailError = mailErr.message || String(mailErr);
+          emailsFailed++;
+        }
+      }
+
       writeAuditLog(auth.user.id, 'bulk_access_codes_created', null, {
         created_count: createdCodes.length,
         registered_skipped_count: registeredSkipped.length,
         invalid_count: invalidEmails.length,
-        duplicate_count: duplicateCount
+        duplicate_count: duplicateCount,
+        emails_sent: emailsSent,
+        emails_failed: emailsFailed
       });
 
       return jsonOk({
@@ -327,9 +437,11 @@ function handleAdminCreateBulkCodes(payload) {
           generated: createdCodes.length,
           registered: registeredSkipped,
           invalidCount: invalidEmails.length,
-          duplicateCount: duplicateCount
+          duplicateCount: duplicateCount,
+          emailsSent: emailsSent,
+          emailsFailed: emailsFailed
         }
-      }, createdCodes.length + ' kode berhasil dibuat.');
+      }, createdCodes.length + ' kode berhasil dibuat; ' + emailsSent + ' email undangan terkirim.');
     });
   } catch (err) {
     return jsonError(err.code || 'ERROR', err.message || 'Gagal membuat kode massal.');

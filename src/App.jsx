@@ -14,6 +14,7 @@ import ResetPasswordPage from './pages/ResetPasswordPage';
 import ChangePasswordPage from './pages/ChangePasswordPage';
 import ReferralPage from './pages/ReferralPage';
 import GeneratorPage from './pages/GeneratorPage';
+import VerificationPage from './pages/VerificationPage';
 
 import AdminLoginPage from './pages/admin/AdminLoginPage';
 import AdminSetupPage from './pages/admin/AdminSetupPage';
@@ -95,6 +96,9 @@ function AppRoutes() {
       />
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
       <Route path="/reset-password" element={<ResetPasswordPage />} />
+      <Route path="/verification" element={<VerificationPage />} />
+      {/* Alias sesuai tautan lama/ejaan yang sudah beredar. */}
+      <Route path="/verfication" element={<VerificationPage />} />
       <Route
         path="/change-password"
         element={

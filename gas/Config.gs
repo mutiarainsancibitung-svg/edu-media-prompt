@@ -10,8 +10,10 @@ var CONFIG_DEFAULTS = {
   RATE_LIMIT_WINDOW_MINUTES: 15,
   RESET_LIMIT_MAX_ATTEMPTS: 5,
   MAX_DEVICES_PER_USER: 1,
+  MAX_PAYMENT_PROOF_BYTES: 5 * 1024 * 1024,
   DRIVE_FOLDER_NAME: 'EduPromptMedia_Assets',
   BACKUP_SUBFOLDER_NAME: 'Backups',
+  PAYMENT_PROOF_SUBFOLDER_NAME: 'Bukti_Pembayaran',
   DEFAULT_APP_NAME: 'Edu-Prompt Media',
   DEFAULT_APP_TAGLINE: 'by Sulthan Hadist',
   DEFAULT_APP_CREDIT: 'by Sulthan Hadist'
@@ -102,6 +104,22 @@ var SHEET_SCHEMAS = {
     'expires_at',
     'used_at',
     'requested_by',
+    'created_at'
+  ],
+  payment_verifications: [
+    'id',
+    'full_name',
+    'email',
+    'device_name',
+    'institution',
+    'proof_file_id',
+    'proof_file_name',
+    'proof_mime_type',
+    'proof_url',
+    'status',
+    'admin_note',
+    'reviewed_by',
+    'reviewed_at',
     'created_at'
   ]
 };

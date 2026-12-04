@@ -1,6 +1,6 @@
 /**
  * Utilitas impor 1-klik database hasil migrasi SQL (MIGRATION_BUNDLE.json)
- * ke seluruh 8 sheet di Google Sheets serta verifikasi integritas enkripsi.
+ * ke sheet inti Google Sheets serta verifikasi integritas enkripsi.
  */
 
 function findDriveFileByName(name) {

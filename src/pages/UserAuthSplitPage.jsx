@@ -17,6 +17,8 @@ export default function UserAuthSplitPage() {
 
   const initialRef = (searchParams.get('ref') || '').toUpperCase().trim();
   const validInitialRef = /^MIMR-[A-HJ-NP-Z2-9]{8}$/.test(initialRef) ? initialRef : '';
+  const initialInvitationEmail = (searchParams.get('email') || '').trim().toLowerCase();
+  const initialInvitationCode = (searchParams.get('code') || '').trim().toUpperCase();
 
   const { userAuth, login, register } = useAuth();
   const { showToast } = useToast();
@@ -30,8 +32,8 @@ export default function UserAuthSplitPage() {
   // State Registrasi
   const [regForm, setRegForm] = useState({
     name: '',
-    email: '',
-    activationCode: '',
+    email: initialInvitationEmail,
+    activationCode: initialInvitationCode,
     referralCode: validInitialRef,
     password: '',
     confirmPassword: '',

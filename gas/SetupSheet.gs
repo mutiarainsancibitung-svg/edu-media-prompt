@@ -47,7 +47,7 @@ function menuUpgradeDatabaseSchema() {
   try {
     SpreadsheetApp.getUi().alert(
       'Update Database Selesai',
-      'Struktur 8 sheet berhasil disinkronkan.\nOverride device dimigrasi: ' + (report.migratedDeviceOverrides || 0),
+      'Struktur 9 sheet berhasil disinkronkan.\nOverride device dimigrasi: ' + (report.migratedDeviceOverrides || 0),
       SpreadsheetApp.getUi().ButtonSet.OK
     );
   } catch (e) {
@@ -289,7 +289,7 @@ function upgradeDatabaseSchema() {
     return {
       sheets: summary,
       migratedDeviceOverrides: migratedDeviceOverrides,
-      schemaVersion: '2026.12'
+      schemaVersion: '2026.12.1'
     };
   });
 }

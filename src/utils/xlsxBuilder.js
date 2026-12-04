@@ -205,7 +205,81 @@ function triggerBlobDownload(bytes, filenamePrefix) {
   setTimeout(() => URL.revokeObjectURL(url), 1500);
 }
 
-export function buildStyledWorkbookBytes({ sheets }) {
+function applyWorkbookCellStyle(cell, isHeader) {
+  cell.numFmt = '@';
+  cell.alignment = { vertical: 'middle', wrapText: true };
+  cell.border = {
+    top: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+    left: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+    bottom: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+    right: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+  };
+  if (isHeader) {
+    cell.font = { name: 'Calibri', size: 11, bold: true, color: { argb: 'FFFFFFFF' } };
+    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1D4ED8' } };
+  } else {
+    cell.font = { name: 'Calibri', size: 11, color: { argb: 'FF0F172A' } };
+  }
+}
+
+/**
+ * Membuat workbook melalui ExcelJS agar paket OOXML lengkap dan kompatibel
+ * dengan Microsoft Excel desktop, LibreOffice, dan Google Sheets.
+ */
+export async function buildStyledWorkbookBytes({ sheets }) {
+  // Muat generator hanya ketika admin menekan tombol Excel agar bundle utama tetap ringan.
+  const excelModule = await import('exceljs');
+  const ExcelJS = excelModule.default || excelModule;
+  const workbook = new ExcelJS.Workbook();
+  workbook.creator = 'Edu-Prompt Media';
+  workbook.company = 'Edu-Prompt Media';
+  workbook.created = new Date();
+  workbook.modified = new Date();
+
+  sheets.forEach((sheet) => {
+    const worksheet = workbook.addWorksheet(sheet.name, {
+      views: [{ state: 'frozen', ySplit: 1 }],
+      pageSetup: { margins: { left: 0.25, right: 0.25, top: 0.5, bottom: 0.5, header: 0.2, footer: 0.2 } },
+    });
+
+    (sheet.colWidths || [24, 34, 26]).forEach((width, index) => {
+      worksheet.getColumn(index + 1).width = width;
+    });
+
+    (sheet.rows || [[]]).forEach((values, rowIndex) => {
+      const row = worksheet.addRow(values.map((value) => String(value ?? '')));
+      row.height = rowIndex === 0 ? 24 : 21;
+      row.eachCell({ includeEmpty: true }, (cell) => applyWorkbookCellStyle(cell, rowIndex === 0));
+    });
+
+    if (sheet.autoFilter !== false && worksheet.rowCount > 0 && worksheet.columnCount > 0) {
+      worksheet.autoFilter = {
+        from: { row: 1, column: 1 },
+        to: { row: Math.max(1, worksheet.rowCount), column: worksheet.columnCount },
+      };
+    }
+
+    (sheet.dataValidations || []).forEach((validation) => {
+      const startRow = validation.startRow || 2;
+      const endRow = validation.endRow || 201;
+      const columnLetter = buildColLetter(validation.column - 1);
+      worksheet.dataValidations.add(`${columnLetter}${startRow}:${columnLetter}${endRow}`, {
+        type: 'list',
+        allowBlank: true,
+        showInputMessage: true,
+        showErrorMessage: false,
+        promptTitle: validation.promptTitle,
+        prompt: validation.prompt,
+        formulae: [`"${validation.options.join(',')}"`],
+      });
+    });
+  });
+
+  const buffer = await workbook.xlsx.writeBuffer();
+  return new Uint8Array(buffer);
+}
+
+function buildLegacyStyledWorkbookBytes({ sheets }) {
   const ctOverrides = [
     '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>',
     '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>',
@@ -297,31 +371,33 @@ export function buildStyledWorkbookBytes({ sheets }) {
   return createStoredZipBytes(entries);
 }
 
-export function buildBulkUserTemplateBytes() {
-  // ECMA-376 catat bahwa omit/showDropDown="0" MENAMPILKAN panah dropdown di Excel
-  const dataValidationsXml =
-    '<dataValidations count="3">' +
-    '<dataValidation type="list" allowBlank="1" showInputMessage="1" showErrorMessage="0" ' +
-    'promptTitle="Opsi Generate Kode" prompt="Pilih AUTO atau ketik kode aktivasi custom." sqref="C2:C201">' +
-    '<formula1>&quot;AUTO (Generate Otomatis)&quot;</formula1>' +
-    '</dataValidation>' +
-    '<dataValidation type="list" allowBlank="1" showInputMessage="1" showErrorMessage="0" ' +
-    'promptTitle="Masa Berlaku Akun" prompt="Pilih durasi atau ketik tanggal YYYY-MM-DD." sqref="D2:D201">' +
-    '<formula1>&quot;Tanpa Batas,7 Hari,14 Hari,30 Hari,90 Hari,180 Hari,365 Hari&quot;</formula1>' +
-    '</dataValidation>' +
-    '<dataValidation type="list" allowBlank="1" showInputMessage="1" showErrorMessage="0" ' +
-    'promptTitle="Jumlah Device" prompt="Pilih batas perangkat per akun pengguna." sqref="E2:E201">' +
-    '<formula1>&quot;Ikut Global,1 Perangkat,2 Perangkat,3 Perangkat,5 Perangkat,Tanpa Batas&quot;</formula1>' +
-    '</dataValidation>' +
-    '</dataValidations>';
-
+export async function buildBulkUserTemplateBytes() {
   return buildStyledWorkbookBytes({
     sheets: [
       {
         name: 'Daftar User',
         colWidths: [28, 34, 28, 22, 22],
         rows: [['Nama Lengkap', 'Email', 'Generate Kode', 'Masa Berlaku', 'Jumlah Device']],
-        dataValidationsXml,
+        dataValidations: [
+          {
+            column: 3,
+            promptTitle: 'Opsi Generate Kode',
+            prompt: 'Pilih AUTO atau ketik kode aktivasi custom.',
+            options: ['AUTO (Generate Otomatis)'],
+          },
+          {
+            column: 4,
+            promptTitle: 'Masa Berlaku Akun',
+            prompt: 'Pilih durasi atau ketik tanggal YYYY-MM-DD.',
+            options: ['Tanpa Batas', '7 Hari', '14 Hari', '30 Hari', '90 Hari', '180 Hari', '365 Hari'],
+          },
+          {
+            column: 5,
+            promptTitle: 'Jumlah Device',
+            prompt: 'Pilih batas perangkat per akun pengguna.',
+            options: ['Ikut Global', '1 Perangkat', '2 Perangkat', '3 Perangkat', '5 Perangkat', 'Tanpa Batas'],
+          },
+        ],
       },
       {
         name: 'Panduan Pilihan',
@@ -352,12 +428,12 @@ export function buildBulkUserTemplateBytes() {
   });
 }
 
-export function downloadBulkUserTemplateXlsx(filenamePrefix = 'Template_Pendaftaran_User_Massal') {
-  const bytes = buildBulkUserTemplateBytes();
+export async function downloadBulkUserTemplateXlsx(filenamePrefix = 'Template_Pendaftaran_User_Massal') {
+  const bytes = await buildBulkUserTemplateBytes();
   triggerBlobDownload(bytes, filenamePrefix);
 }
 
-export function downloadBulkRegisterResultXlsx(results = [], filenamePrefix = 'Hasil_Pendaftaran_Massal') {
+export async function downloadBulkRegisterResultXlsx(results = [], filenamePrefix = 'Hasil_Pendaftaran_Massal') {
   const rows = [
     ['No', 'Nama Lengkap', 'Email', 'Kode Aktivasi', 'Sandi Sementara', 'Masa Berlaku', 'Batas Device', 'Status', 'Keterangan'],
     ...results.map((r, idx) => [
@@ -372,7 +448,7 @@ export function downloadBulkRegisterResultXlsx(results = [], filenamePrefix = 'H
       r.note || '',
     ]),
   ];
-  const bytes = buildStyledWorkbookBytes({
+  const bytes = await buildStyledWorkbookBytes({
     sheets: [
       {
         name: 'Hasil Pendaftaran',
@@ -384,9 +460,9 @@ export function downloadBulkRegisterResultXlsx(results = [], filenamePrefix = 'H
   triggerBlobDownload(bytes, filenamePrefix);
 }
 
-export function downloadActivationCodesXlsx(rows, filenamePrefix = 'MIM_Kode_Aktivasi') {
+export async function downloadActivationCodesXlsx(rows, filenamePrefix = 'MIM_Kode_Aktivasi') {
   const safeRows = Array.isArray(rows) && rows.length ? rows : [['Nomor', 'Email', 'Kode']];
-  const bytes = buildStyledWorkbookBytes({
+  const bytes = await buildStyledWorkbookBytes({
     sheets: [
       {
         name: 'Kode Aktivasi',

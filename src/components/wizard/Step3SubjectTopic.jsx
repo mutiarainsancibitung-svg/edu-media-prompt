@@ -123,7 +123,7 @@ export default function Step3SubjectTopic({ state, updateState, onBack, onNext }
                 {selectedMapelClean ? <Badge tone="orange">{selectedMapelClean}</Badge> : null}
               </div>
 
-              <div className="flex flex-wrap gap-2">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                 {mapelList.map((mp) => {
                   const active = state.mapel === mp;
                   return (
@@ -131,7 +131,7 @@ export default function Step3SubjectTopic({ state, updateState, onBack, onNext }
                       key={mp}
                       type="button"
                       onClick={() => updateState({ mapel: mp })}
-                      className={`inline-flex items-center gap-1.5 rounded-xl border px-4 py-2.5 text-xs sm:text-sm font-extrabold transition-all ${
+                      className={`inline-flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2.5 text-xs font-extrabold text-center transition-all ${
                         active
                           ? 'bg-[#2563EB] text-white border-transparent shadow-glow'
                           : 'bg-white text-[#1E293B] border-[#E2E8F0] hover:border-[#2563EB]/60 hover:bg-[#EFF6FF]'

@@ -47,6 +47,8 @@ function doPost(e) {
         return handleConfirmPasswordReset(payload);
       case 'get_referral':
         return handleGetReferral(payload);
+      case 'submit_payment_verification':
+        return handleSubmitPaymentVerification(payload);
 
       // Admin actions
       case 'admin_dashboard':
@@ -91,6 +93,8 @@ function doPost(e) {
         return handleAdminUpdateUserExpiry(payload);
       case 'admin_upgrade_database':
         return handleAdminUpgradeDatabase(payload);
+      case 'admin_review_payment_verification':
+        return handleAdminReviewPaymentVerification(payload);
 
       default:
         return jsonError('UNKNOWN_ACTION', 'Aksi "' + action + '" tidak dikenali oleh server.');

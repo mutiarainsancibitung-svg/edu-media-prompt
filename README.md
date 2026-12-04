@@ -2,7 +2,7 @@
 
 Aplikasi web **Edu-Prompt Media** hasil migrasi dari PHP + MySQL menjadi arsitektur modern serverless:
 - **Frontend**: React 18 (`.jsx`), Vite, Tailwind CSS v3, Framer Motion, Lucide React (maksimal radius `rounded-2xl`).
-- **Backend Serverless**: Google Apps Script (`gas/`) + Google Sheets (database 8 tab) + Google Drive (penyimpanan logo aplikasi & backup kode aktivasi).
+- **Backend Serverless**: Google Apps Script (`gas/`) + Google Sheets (database 9 tab) + Google Drive (logo, backup kode aktivasi, dan bukti pembayaran).
 - **Reset Password via Email**: Pengguna dapat mengajukan reset mandiri di `/forgot-password` → `/reset-password`, atau admin memicu reset sementara dari `/admin` dengan notifikasi otomatis ke email user (`MailApp.sendEmail`).
 
 ## Struktur Folder
@@ -25,6 +25,13 @@ Aplikasi web **Edu-Prompt Media** hasil migrasi dari PHP + MySQL menjadi arsitek
    npm run dev
    ```
 3. Untuk masuk sebagai administrator, buka langsung path `/admin`.
+
+## Verifikasi Pembayaran & Undangan
+
+- Halaman publik tersedia di `/verification` dan alias `/verfication` untuk mengirim Nama Lengkap, Email, Nama Perangkat, Instansi, dan Bukti Pembayaran.
+- Bukti pembayaran disimpan secara privat di subfolder Drive `Bukti_Pembayaran`; statusnya muncul di tab **Verifikasi Pembayaran** pada portal `/admin`.
+- Kode undangan tunggal maupun massal otomatis mengirim email berisi link `/register` yang sudah mengisi email dan kode aktivasi.
+- Pada instalasi lama, jalankan **Update Struktur Database** dari portal admin setelah memperbarui Apps Script.
 
 ## Migrasi Database Lama (`u496471747_generatormedia.sql` -> Google Sheets)
 

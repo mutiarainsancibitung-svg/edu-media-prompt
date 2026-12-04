@@ -1,5 +1,5 @@
 import React from 'react';
-import { Volume2, Award, CheckCircle2, Camera, ShieldCheck, Music, Mic } from 'lucide-react';
+import { Volume2, Award, CheckCircle2, Camera, ShieldCheck, Music, Mic, MonitorPlay, Presentation } from 'lucide-react';
 import {
   AUDIO_GENRES,
   AUDIO_TYPES,
@@ -21,8 +21,59 @@ export default function Stage4MediaStudios({ state, updateState }) {
   switch (state.jenisMedia) {
     case 'Presentasi Interaktif':
       return (
-        <div className="space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="space-y-5">
+          <div className="space-y-2.5">
+            <div className="text-xs font-bold text-[#334155]">
+              Format Output Presentasi <span className="text-rose-500">*</span>
+            </div>
+            <div className="grid grid-cols-1 gap-2.5">
+              {[
+                {
+                  value: 'Presentasi Interaktif HTML (Siap Layar Kelas)',
+                  label: 'Web Interaktif',
+                  description: 'Kode HTML/JS siap pakai di browser kelas.',
+                  Icon: MonitorPlay,
+                },
+                {
+                  value: 'Naskah & Kerangka Slide (Gamma / PowerPoint / Canva)',
+                  label: 'Slide Statis (PPT / Canva / Gamma)',
+                  description: 'Naskah slide terstruktur dan mudah dipindahkan.',
+                  Icon: Presentation,
+                },
+                {
+                  value: 'Paket Lengkap (Naskah Slide + Aktivitas Ice Breaking)',
+                  label: 'Paket Lengkap + Aktivitas Kelas',
+                  description: 'Slide, panduan presenter, dan aktivitas ice breaking.',
+                  Icon: Award,
+                },
+              ].map(({ value, label, description, Icon }) => {
+                const active = state.formatPresentasi === value;
+                return (
+                  <button
+                    key={value}
+                    type="button"
+                    onClick={() => updateState({ formatPresentasi: value })}
+                    className={`flex items-center gap-3 rounded-xl border p-3.5 text-left transition-all ${
+                      active
+                        ? 'bg-[#EFF6FF] border-[#2563EB] ring-2 ring-[#2563EB]/15'
+                        : 'bg-white border-[#E2E8F0] hover:border-[#2563EB]/60 hover:bg-[#F8FAFC]'
+                    }`}
+                  >
+                    <span className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${active ? 'bg-[#2563EB] text-white' : 'bg-[#F1F5F9] text-[#64748B]'}`}>
+                      <Icon className="w-4 h-4" />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-sm font-extrabold text-[#0F172A]">{label}</span>
+                      <span className="block text-xs text-[#64748B] mt-0.5">{description}</span>
+                    </span>
+                    {active ? <CheckCircle2 className="w-5 h-5 text-[#2563EB] shrink-0" /> : null}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4 border-t border-[#E2E8F0]">
             <InputField
               label="Perkiraan Jumlah Slide"
               type="number"
@@ -32,19 +83,6 @@ export default function Stage4MediaStudios({ state, updateState }) {
               onChange={(e) => updateState({ jumlahSlide: e.target.value })}
               placeholder="12"
             />
-            <SelectField
-              label="Format Output Presentasi"
-              value={state.formatPresentasi}
-              onChange={(e) => updateState({ formatPresentasi: e.target.value })}
-            >
-              <option value="Presentasi Interaktif HTML (Siap Layar Kelas)">Presentasi Interaktif HTML (Siap Layar Kelas)</option>
-              <option value="Naskah & Kerangka Slide (Gamma / PowerPoint / Canva)">
-                Naskah &amp; Kerangka Slide (Gamma / PPT / Canva)
-              </option>
-              <option value="Paket Lengkap (Naskah Slide + Aktivitas Ice Breaking)">
-                Paket Lengkap + Aktivitas Kelas
-              </option>
-            </SelectField>
             <VisualStyleSelect label="Gaya Visual Slide" value={state.gaya} onChange={(v) => updateState({ gaya: v })} />
           </div>
         </div>

@@ -174,3 +174,48 @@ function sendWelcomeAccountEmail(opts) {
     htmlBody: buildEmailShell(appName, 'Selamat Datang di ' + appName, bodyHtml)
   });
 }
+
+function sendAccessInvitationEmail(opts) {
+  var appName = opts.appName || CONFIG_DEFAULTS.DEFAULT_APP_NAME;
+  var safeEmail = escapeHtmlEmail(opts.to || '');
+  var safeCode = escapeHtmlEmail(opts.accessCode || '');
+  var safeExpiry = escapeHtmlEmail(opts.expiresLabel || 'Tanpa batas waktu');
+  var safeRegistrationUrl = escapeHtmlEmail(opts.registrationUrl || '');
+  var safeVerificationUrl = escapeHtmlEmail(opts.verificationUrl || '');
+
+  var registerButton = safeRegistrationUrl
+    ? '<div style="margin:22px 0;text-align:center;">' +
+      '<a href="' + safeRegistrationUrl + '" style="display:inline-block;background:#2563eb;color:#ffffff;text-decoration:none;font-weight:700;padding:13px 24px;border-radius:12px;font-size:14px;">Buka Link Pendaftaran</a>' +
+      '</div>'
+    : '';
+  var verificationLink = safeVerificationUrl
+    ? '<p style="font-size:13px;color:#475569;">Jika Anda perlu mengirim bukti pembayaran, gunakan halaman <a href="' + safeVerificationUrl + '" style="color:#1d4ed8;font-weight:700;">verifikasi pembayaran</a>.</p>'
+    : '';
+
+  var bodyHtml =
+    '<p>Halo,</p>' +
+    '<p>Administrator <strong>' + escapeHtmlEmail(appName) + '</strong> telah membuat undangan pendaftaran untuk email <strong>' + safeEmail + '</strong>.</p>' +
+    '<div style="margin:18px 0;padding:18px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:12px;text-align:center;">' +
+    '<div style="font-size:11px;font-weight:700;color:#1e40af;letter-spacing:1px;text-transform:uppercase;">Kode Aktivasi</div>' +
+    '<div style="font-size:24px;font-weight:800;letter-spacing:1.5px;color:#1d4ed8;font-family:monospace;margin-top:7px;">' + safeCode + '</div>' +
+    '<div style="font-size:12px;color:#475569;margin-top:7px;">Berlaku: ' + safeExpiry + '</div>' +
+    '</div>' +
+    registerButton +
+    '<p style="font-size:13px;color:#475569;">Link pendaftaran sudah mengisi email dan kode undangan secara otomatis. Jangan teruskan email ini kepada pihak lain.</p>' +
+    verificationLink;
+
+  var plainText =
+    'Undangan pendaftaran ' + appName + '\n\n' +
+    'Email: ' + (opts.to || '') + '\n' +
+    'Kode aktivasi: ' + (opts.accessCode || '') + '\n' +
+    'Masa berlaku: ' + (opts.expiresLabel || 'Tanpa batas waktu') + '\n' +
+    (opts.registrationUrl ? 'Link pendaftaran: ' + opts.registrationUrl + '\n' : '') +
+    (opts.verificationUrl ? 'Verifikasi pembayaran: ' + opts.verificationUrl + '\n' : '');
+
+  MailApp.sendEmail({
+    to: opts.to,
+    subject: '[' + appName + '] Link Pendaftaran dan Kode Undangan Anda',
+    body: plainText,
+    htmlBody: buildEmailShell(appName, 'Undangan Pendaftaran', bodyHtml)
+  });
+}

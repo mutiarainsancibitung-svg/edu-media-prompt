@@ -33,6 +33,8 @@ import {
   UploadCloud,
   Database,
   Wand2,
+  ReceiptText,
+  XCircle,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useBranding } from '../../context/BrandingContext';
@@ -56,7 +58,7 @@ import Modal from '../../components/ui/Modal';
 import ConfirmModal from '../../components/ui/ConfirmModal';
 import { InputField, SelectField, TextareaField } from '../../components/ui/FormFields';
 
-const DASH_CACHE_KEY = 'edu_prompt_admin_dash_cache_v2';
+const DASH_CACHE_KEY = 'edu_prompt_admin_dash_cache_v3';
 
 const DEVICE_LIMIT_CHOICES = [
   { value: 1, title: '1 Perangkat', desc: 'Ketat (Single Device)' },
@@ -69,9 +71,10 @@ const DEVICE_LIMIT_CHOICES = [
 const EMPTY_DASHBOARD = {
   schemaStatus: { needsUpgrade: false, outdatedCount: 0, missingBySheet: {} },
   devicePolicy: { maxDevicesPerUser: 1, options: [1, 2, 3, 5, 0] },
-  stats: { totalUsers: 0, activeUsers: 0, availableCodes: 0, activeDevices: 0, totalReferrals: 0 },
+  stats: { totalUsers: 0, activeUsers: 0, availableCodes: 0, activeDevices: 0, totalReferrals: 0, pendingVerifications: 0 },
   users: [],
   codes: [],
+  verifications: [],
   logs: [],
 };
 
@@ -218,6 +221,7 @@ export default function AdminDashboardPage() {
             stats: res.data.stats || EMPTY_DASHBOARD.stats,
             users: res.data.users || [],
             codes: res.data.codes || [],
+            verifications: res.data.verifications || [],
             logs: res.data.logs || [],
           };
           setDashboard(nextData);
@@ -451,6 +455,7 @@ export default function AdminDashboardPage() {
         ...getCredentials('admin'),
         assignedEmail: singleEmail.trim(),
         expiresDays: Number(singleDays),
+        appOrigin: window.location.origin,
       });
       setCreatedSingle(res.data);
       setSingleEmail('');
@@ -471,6 +476,7 @@ export default function AdminDashboardPage() {
         ...getCredentials('admin'),
         bulkEmails,
         expiresDays: Number(bulkDays),
+        appOrigin: window.location.origin,
       });
       setBulkResult(res.data);
       setBulkEmails('');
@@ -528,7 +534,7 @@ export default function AdminDashboardPage() {
     setExporting(true);
     try {
       const res = await callBackend('admin_export_codes', getCredentials('admin'));
-      downloadActivationCodesXlsx(res.data?.rows || []);
+      await downloadActivationCodesXlsx(res.data?.rows || []);
       showToast('File Excel (.xlsx) kode aktivasi diunduh.');
     } catch (err) {
       showToast(err.message || 'Gagal mengekspor kode.', 'error');
@@ -981,8 +987,8 @@ export default function AdminDashboardPage() {
                   variant="outline"
                   size="sm"
                   icon={Download}
-                  onClick={() => {
-                    downloadBulkUserTemplateXlsx();
+                  onClick={async () => {
+                    await downloadBulkUserTemplateXlsx();
                     showToast('Template Excel ber-trigger berhasil diunduh.');
                   }}
                 >
@@ -1145,13 +1151,33 @@ export default function AdminDashboardPage() {
               </form>
 
               {createdSingle ? (
-                <NoticeBanner type="success" title="Kode Aktivasi Berhasil Dibuat">
+                <NoticeBanner
+                  type={createdSingle.assignedEmail && !createdSingle.emailSent ? 'warning' : 'success'}
+                  title={createdSingle.emailSent ? 'Kode & Email Undangan Berhasil Dibuat' : 'Kode Aktivasi Berhasil Dibuat'}
+                >
                   <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white border border-emerald-200 px-3 py-2">
                     <code className="text-sm font-black tracking-wider text-[#0F172A]">{createdSingle.code}</code>
                     <Button size="xs" variant="light" icon={Copy} onClick={() => copyText(createdSingle.code, 'Kode aktivasi')}>
                       Salin
                     </Button>
                   </div>
+                  {createdSingle.assignedEmail ? (
+                    <div className="mt-2 text-xs">
+                      {createdSingle.emailSent
+                        ? `Link pendaftaran dan kode sudah dikirim ke ${createdSingle.assignedEmail}.`
+                        : `Email belum terkirim: ${createdSingle.emailError || 'periksa kuota MailApp.'}`}
+                    </div>
+                  ) : null}
+                  {createdSingle.registrationUrl ? (
+                    <a
+                      href={createdSingle.registrationUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="mt-2 inline-flex items-center gap-1 text-xs font-bold underline"
+                    >
+                      Buka link pendaftaran <ExternalLink className="w-3 h-3" />
+                    </a>
+                  ) : null}
                 </NoticeBanner>
               ) : null}
             </Card>
@@ -1194,7 +1220,7 @@ export default function AdminDashboardPage() {
                 <div className="rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-3.5 space-y-2.5">
                   <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                     <span className="font-extrabold text-[#0284C7]">
-                      {bulkResult.summary?.generated || 0} kode dibuat
+                      {bulkResult.summary?.generated || 0} kode dibuat · {bulkResult.summary?.emailsSent || 0} email terkirim
                     </span>
                     {bulkResult.createdCodes?.length > 0 ? (
                       <Button
@@ -1222,7 +1248,12 @@ export default function AdminDashboardPage() {
                     <div className="max-h-36 overflow-y-auto rounded-xl border border-[#E2E8F0] bg-white divide-y divide-[#F1F5F9] text-xs">
                       {bulkResult.createdCodes.map((row) => (
                         <div key={row.code} className="flex items-center justify-between px-3 py-1.5 gap-2">
-                          <span className="truncate text-[#1E293B]">{row.email}</span>
+                          <div className="min-w-0">
+                            <div className="truncate text-[#1E293B]">{row.email}</div>
+                            <div className={`text-[10px] font-bold ${row.emailSent ? 'text-emerald-700' : 'text-amber-700'}`}>
+                              {row.emailSent ? 'Email undangan terkirim' : `Email gagal: ${row.emailError || 'kuota tidak tersedia'}`}
+                            </div>
+                          </div>
                           <code className="font-bold text-[#0F172A] shrink-0">{row.code}</code>
                         </div>
                       ))}
@@ -1241,6 +1272,11 @@ export default function AdminDashboardPage() {
               {[
                 { id: 'users', label: `Pengguna (${dashboard.users.length})`, icon: Users },
                 { id: 'codes', label: `Kode Aktivasi (${dashboard.codes.length})`, icon: Ticket },
+                {
+                  id: 'verifications',
+                  label: `Verifikasi Pembayaran (${dashboard.stats.pendingVerifications || 0})`,
+                  icon: ReceiptText,
+                },
                 { id: 'logs', label: `Log Aktivitas (${dashboard.logs.length})`, icon: History },
               ].map((tab) => {
                 const Icon = tab.icon;
@@ -1653,6 +1689,141 @@ export default function AdminDashboardPage() {
                                   }
                                 />
                               </div>
+                            </td>
+                          </tr>
+                        );
+                      })
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          ) : null}
+
+          {activeTab === 'verifications' ? (
+            <div className="p-5 space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-extrabold text-[#0F172A]">Antrean Verifikasi Pembayaran</h3>
+                  <p className="text-xs text-[#64748B] mt-0.5">
+                    Periksa identitas dan bukti pembayaran sebelum menyetujui atau menolak pengajuan.
+                  </p>
+                </div>
+                <Badge tone={(dashboard.stats.pendingVerifications || 0) > 0 ? 'amber' : 'green'}>
+                  {dashboard.stats.pendingVerifications || 0} menunggu
+                </Badge>
+              </div>
+
+              <div className="overflow-x-auto rounded-2xl border border-[#E2E8F0]">
+                <table className="min-w-full divide-y divide-[#E2E8F0] text-xs sm:text-sm">
+                  <thead className="bg-[#F8FAFC] text-left text-[11px] font-extrabold uppercase tracking-wider text-[#475569]">
+                    <tr>
+                      <th className="px-4 py-3">Pendaftar</th>
+                      <th className="px-4 py-3">Perangkat &amp; Instansi</th>
+                      <th className="px-4 py-3">Bukti Pembayaran</th>
+                      <th className="px-4 py-3">Status</th>
+                      <th className="px-4 py-3 text-right">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#F1F5F9] bg-white">
+                    {dashboard.verifications.length === 0 ? (
+                      <tr>
+                        <td colSpan={5} className="px-4 py-10 text-center text-xs text-[#64748B]">
+                          Belum ada pengajuan verifikasi pembayaran.
+                        </td>
+                      </tr>
+                    ) : (
+                      dashboard.verifications.map((item) => {
+                        const isPending = item.status === 'pending';
+                        const statusLabel = isPending ? 'Menunggu' : item.status === 'approved' ? 'Disetujui' : 'Ditolak';
+                        const statusTone = isPending ? 'amber' : item.status === 'approved' ? 'green' : 'red';
+                        return (
+                          <tr key={item.id} className="hover:bg-[#F8FAFC] align-top">
+                            <td className="px-4 py-3">
+                              <div className="font-extrabold text-[#0F172A]">#{item.id} · {item.fullName}</div>
+                              <div className="text-xs text-[#64748B]">{item.email}</div>
+                              <div className="text-[11px] text-[#94A3B8] mt-1">Dikirim {item.createdAt || '-'}</div>
+                            </td>
+                            <td className="px-4 py-3">
+                              <div className="font-bold text-[#0F172A]">{item.deviceName}</div>
+                              <div className="text-xs text-[#64748B]">{item.institution}</div>
+                            </td>
+                            <td className="px-4 py-3">
+                              {item.proofUrl ? (
+                                <a
+                                  href={item.proofUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-1.5 font-bold text-[#1D4ED8] hover:underline"
+                                >
+                                  <FileSpreadsheet className="w-4 h-4" />
+                                  <span className="max-w-[180px] truncate">{item.proofFileName || 'Buka bukti'}</span>
+                                  <ExternalLink className="w-3 h-3" />
+                                </a>
+                              ) : (
+                                <span className="text-[#94A3B8]">Berkas tidak tersedia</span>
+                              )}
+                            </td>
+                            <td className="px-4 py-3">
+                              <Badge tone={statusTone}>{statusLabel}</Badge>
+                              {item.adminNote ? <div className="text-[11px] text-[#64748B] mt-1 max-w-[220px]">{item.adminNote}</div> : null}
+                              {item.reviewedAt ? <div className="text-[11px] text-[#94A3B8] mt-1">{item.reviewedAt}</div> : null}
+                            </td>
+                            <td className="px-4 py-3">
+                              {isPending ? (
+                                <div className="flex flex-wrap items-center justify-end gap-1.5">
+                                  <Button
+                                    size="xs"
+                                    variant="emerald"
+                                    icon={CheckCircle2}
+                                    onClick={() =>
+                                      runConfirmedAction({
+                                        title: 'Setujui Pembayaran',
+                                        message: `Tandai bukti pembayaran ${item.fullName} (${item.email}) sebagai valid?`,
+                                        confirmLabel: 'Setujui',
+                                        variant: 'emerald',
+                                        onConfirm: async () => {
+                                          const res = await callBackend('admin_review_payment_verification', {
+                                            ...getCredentials('admin'),
+                                            verificationId: item.id,
+                                            status: 'approved',
+                                          });
+                                          showToast(res.message || 'Pembayaran disetujui.');
+                                          await loadDashboard({ forceRefresh: true });
+                                        },
+                                      })
+                                    }
+                                  >
+                                    Setujui
+                                  </Button>
+                                  <Button
+                                    size="xs"
+                                    variant="danger"
+                                    icon={XCircle}
+                                    onClick={() =>
+                                      runConfirmedAction({
+                                        title: 'Tolak Pengajuan',
+                                        message: `Tolak pengajuan pembayaran ${item.fullName} (${item.email})?`,
+                                        confirmLabel: 'Tolak',
+                                        variant: 'danger',
+                                        onConfirm: async () => {
+                                          const res = await callBackend('admin_review_payment_verification', {
+                                            ...getCredentials('admin'),
+                                            verificationId: item.id,
+                                            status: 'rejected',
+                                          });
+                                          showToast(res.message || 'Pengajuan ditolak.');
+                                          await loadDashboard({ forceRefresh: true });
+                                        },
+                                      })
+                                    }
+                                  >
+                                    Tolak
+                                  </Button>
+                                </div>
+                              ) : (
+                                <div className="text-right text-[11px] text-[#94A3B8]">Selesai ditinjau</div>
+                              )}
                             </td>
                           </tr>
                         );
