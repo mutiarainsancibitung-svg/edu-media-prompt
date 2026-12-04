@@ -8,12 +8,50 @@ function onOpen() {
     SpreadsheetApp.getUi()
       .createMenu('Edu-Prompt DB')
       .addItem('1. Siapkan 8 Sheet & Folder Drive', 'setupDatabase')
-      .addItem('2. Import MIGRATION_BUNDLE.json dari Drive', 'importDatabaseFromDriveJson')
-      .addItem('3. Cek Status & Integritas Data', 'verifyDatabaseStatus')
-      .addItem('4. Update Struktur & Kolom Database', 'upgradeDatabaseSchema')
+      .addItem('2. Import MIGRATION_BUNDLE.json dari Drive', 'menuImportDatabaseFromDriveJson')
+      .addItem('3. Cek Status & Integritas Data', 'menuVerifyDatabaseStatus')
+      .addItem('4. Update Struktur & Kolom Database', 'menuUpgradeDatabaseSchema')
       .addToUi();
   } catch (e) {
     // Abaikan jika dijalankan di luar Spreadsheet UI
+  }
+}
+
+function menuImportDatabaseFromDriveJson() {
+  var importedSummary = importDatabaseFromDriveJson();
+  try {
+    SpreadsheetApp.getUi().alert(
+      'Impor Database Selesai',
+      'Seluruh data berhasil diimpor:\n' +
+        Object.keys(importedSummary)
+          .map(function (k) { return '- ' + k + ': ' + importedSummary[k] + ' baris'; })
+          .join('\n'),
+      SpreadsheetApp.getUi().ButtonSet.OK
+    );
+  } catch (e) {
+    // Abaikan di luar UI
+  }
+}
+
+function menuVerifyDatabaseStatus() {
+  var report = verifyDatabaseStatus();
+  try {
+    SpreadsheetApp.getUi().alert('Status Database Google Sheets', JSON.stringify(report, null, 2), SpreadsheetApp.getUi().ButtonSet.OK);
+  } catch (e) {
+    // Abaikan di luar UI
+  }
+}
+
+function menuUpgradeDatabaseSchema() {
+  var report = upgradeDatabaseSchema();
+  try {
+    SpreadsheetApp.getUi().alert(
+      'Update Database Selesai',
+      'Struktur 8 sheet berhasil disinkronkan.\nOverride device dimigrasi: ' + (report.migratedDeviceOverrides || 0),
+      SpreadsheetApp.getUi().ButtonSet.OK
+    );
+  } catch (e) {
+    // Abaikan di luar UI
   }
 }
 
@@ -48,6 +86,9 @@ function checkDatabaseSchemaSyncStatus(forceFresh) {
     var currentHeaders = sheet.getRange(1, 1, 1, lastCol).getValues()[0].map(function (h) {
       return String(h || '').trim();
     });
+    while (currentHeaders.length > 0 && currentHeaders[currentHeaders.length - 1] === '') {
+      currentHeaders.pop();
+    }
     var missing = [];
     for (var j = 0; j < expected.length; j++) {
       if (currentHeaders.indexOf(expected[j]) === -1) {
@@ -106,6 +147,9 @@ function upgradeDatabaseSchema() {
       for (var c = 0; c < rawHeaderRow.length; c++) {
         currentHeaders.push(String(rawHeaderRow[c] || '').trim());
       }
+      while (currentHeaders.length > 0 && currentHeaders[currentHeaders.length - 1] === '') {
+        currentHeaders.pop();
+      }
 
       var addedColumns = [];
       for (var t = 0; t < targetHeaders.length; t++) {
@@ -126,42 +170,67 @@ function upgradeDatabaseSchema() {
 
       if (needsRewrite) {
         var rowCount = Math.max(0, lastRow - 1);
-        var migratedMatrix = [targetHeaders];
-
-        if (rowCount > 0) {
-          var existingValues = sheet.getRange(2, 1, rowCount, lastCol).getValues();
-          var colIndexMap = {};
-          for (var ch = 0; ch < currentHeaders.length; ch++) {
-            if (currentHeaders[ch]) {
-              colIndexMap[currentHeaders[ch]] = ch;
+        var prefixMatches = currentHeaders.length < targetHeaders.length;
+        if (prefixMatches) {
+          for (var p = 0; p < currentHeaders.length; p++) {
+            if (currentHeaders[p] !== targetHeaders[p]) {
+              prefixMatches = false;
+              break;
             }
           }
-          for (var r = 0; r < existingValues.length; r++) {
-            var oldRow = existingValues[r];
-            var outRow = new Array(targetHeaders.length);
-            for (var th = 0; th < targetHeaders.length; th++) {
-              var oldIdx = colIndexMap[targetHeaders[th]];
-              if (oldIdx !== undefined && oldIdx < oldRow.length) {
-                outRow[th] = sanitizeSheetCell(unsanitizeCell(oldRow[oldIdx]));
-              } else {
-                outRow[th] = '';
+        }
+
+        if (prefixMatches && addedColumns.length === targetHeaders.length - currentHeaders.length) {
+          // Jalur cepat: cukup tambahkan kolom baru di ujung kanan tanpa menulis ulang seluruh baris lama
+          var startCol = currentHeaders.length + 1;
+          var appendedHeaders = targetHeaders.slice(currentHeaders.length);
+          if (rowCount > 0) {
+            sheet.getRange(2, startCol, rowCount, appendedHeaders.length).setNumberFormat('@');
+          }
+          var appendHeaderRange = sheet.getRange(1, startCol, 1, appendedHeaders.length);
+          appendHeaderRange.setNumberFormat('@');
+          appendHeaderRange.setValues([appendedHeaders]);
+          appendHeaderRange.setFontWeight('bold').setBackground('#dbeafe');
+          sheet.setFrozenRows(1);
+          summary[sheetName] = { action: 'appended_columns', addedColumns: addedColumns, rows: rowCount };
+        } else {
+          var migratedMatrix = [targetHeaders];
+
+          if (rowCount > 0) {
+            var existingValues = sheet.getRange(2, 1, rowCount, lastCol).getValues();
+            var colIndexMap = {};
+            for (var ch = 0; ch < currentHeaders.length; ch++) {
+              if (currentHeaders[ch]) {
+                colIndexMap[currentHeaders[ch]] = ch;
               }
             }
-            migratedMatrix.push(outRow);
+            for (var r = 0; r < existingValues.length; r++) {
+              var oldRow = existingValues[r];
+              var outRow = new Array(targetHeaders.length);
+              for (var th = 0; th < targetHeaders.length; th++) {
+                var oldIdx = colIndexMap[targetHeaders[th]];
+                if (oldIdx !== undefined && oldIdx < oldRow.length) {
+                  outRow[th] = sanitizeSheetCell(unsanitizeCell(oldRow[oldIdx]));
+                } else {
+                  outRow[th] = '';
+                }
+              }
+              migratedMatrix.push(outRow);
+            }
           }
-        }
 
-        if (lastCol > targetHeaders.length) {
-          sheet.deleteColumns(targetHeaders.length + 1, lastCol - targetHeaders.length);
+          if (lastCol > targetHeaders.length) {
+            sheet.deleteColumns(targetHeaders.length + 1, lastCol - targetHeaders.length);
+          }
+          var fullRange = sheet.getRange(1, 1, migratedMatrix.length, targetHeaders.length);
+          fullRange.setNumberFormat('@');
+          fullRange.setValues(migratedMatrix);
+          var headerRange = sheet.getRange(1, 1, 1, targetHeaders.length);
+          headerRange.setFontWeight('bold');
+          headerRange.setBackground('#dbeafe');
+          sheet.setFrozenRows(1);
+          summary[sheetName] = { action: 'migrated', addedColumns: addedColumns, rows: rowCount };
         }
-        var fullRange = sheet.getRange(1, 1, migratedMatrix.length, targetHeaders.length);
-        fullRange.setNumberFormat('@');
-        fullRange.setValues(migratedMatrix);
-        var headerRange = sheet.getRange(1, 1, 1, targetHeaders.length);
-        headerRange.setFontWeight('bold');
-        headerRange.setBackground('#dbeafe');
-        sheet.setFrozenRows(1);
-        summary[sheetName] = { action: 'migrated', addedColumns: addedColumns, rows: rowCount };
       } else {
         summary[sheetName] = { action: 'up_to_date', addedColumns: [], rows: Math.max(0, lastRow - 1) };
       }
@@ -171,22 +240,30 @@ function upgradeDatabaseSchema() {
     invalidateAllSheetCaches();
     removeCachedKey('edu_schema_sync_v2');
 
-    // Migrasikan setting legacy user_device_limit_<id> di app_settings ke kolom users.max_devices
+    // Migrasikan setting legacy user_device_limit_<id> di app_settings ke kolom users.max_devices hanya jika ada
     var migratedDeviceOverrides = 0;
     var settingsRows = dbReadAll('app_settings', { bypassCache: true });
-    var usersRows = dbReadAll('users', { bypassCache: true });
-    var userById = {};
-    for (var u = 0; u < usersRows.length; u++) {
-      userById[String(usersRows[u].id)] = usersRows[u];
-    }
-
+    var legacyDeviceRows = [];
     var legacyKeysToRemove = [];
     for (var s = 0; s < settingsRows.length; s++) {
       var key = String(settingsRows[s].setting_key || '');
       if (key.indexOf('user_device_limit_') === 0) {
-        var uidStr = key.replace('user_device_limit_', '');
+        legacyDeviceRows.push(settingsRows[s]);
+        legacyKeysToRemove.push(key);
+      }
+    }
+
+    if (legacyDeviceRows.length > 0) {
+      var usersRows = dbReadAll('users', { bypassCache: true });
+      var userById = {};
+      for (var u = 0; u < usersRows.length; u++) {
+        userById[String(usersRows[u].id)] = usersRows[u];
+      }
+      for (var d = 0; d < legacyDeviceRows.length; d++) {
+        var lr = legacyDeviceRows[d];
+        var uidStr = String(lr.setting_key || '').replace('user_device_limit_', '');
         var userObj = userById[uidStr];
-        var val = String(settingsRows[s].setting_value || '').trim();
+        var val = String(lr.setting_value || '').trim();
         if (userObj && val !== '' && String(userObj.max_devices || '').trim() === '') {
           dbUpdateRowByIndex('users', userObj._rowIndex, function (row) {
             row.max_devices = String(normalizeDeviceLimit(val, 1));
@@ -194,11 +271,7 @@ function upgradeDatabaseSchema() {
           });
           migratedDeviceOverrides++;
         }
-        legacyKeysToRemove.push(key);
       }
-    }
-
-    if (legacyKeysToRemove.length > 0) {
       dbDeleteWhere('app_settings', function (row) {
         return legacyKeysToRemove.indexOf(String(row.setting_key || '')) !== -1;
       });
@@ -212,18 +285,6 @@ function upgradeDatabaseSchema() {
     removeCachedKey('edu_schema_sync_v2');
     Logger.log('=== UPDATE STRUKTUR DATABASE SELESAI ===');
     Logger.log(JSON.stringify(summary));
-
-    try {
-      var ui = SpreadsheetApp.getUi();
-      ui.alert(
-        'Update Database Selesai',
-        'Struktur 8 sheet berhasil disinkronkan dengan aman (termasuk kolom users.max_devices, users.expires_at, dan access_codes).\nOverride device dimigrasi: ' +
-          migratedDeviceOverrides,
-        ui.ButtonSet.OK
-      );
-    } catch (e) {
-      // Abaikan jika bukan konteks Spreadsheet UI
-    }
 
     return {
       sheets: summary,

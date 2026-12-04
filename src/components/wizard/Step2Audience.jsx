@@ -57,7 +57,7 @@ export default function Step2Audience({ state, updateState, onBack, onNext }) {
 
       {isGameBebas ? (
         <div className="space-y-3">
-          <div className="text-xs font-bold text-[#4A423B]">Pilih Rentang Usia Peserta</div>
+          <div className="text-xs font-bold text-[#0F172A]">Pilih Rentang Usia Peserta</div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             {RENTANG_USIA_LIST.map((item) => {
               const active = state.rentangUsia === item.id;
@@ -81,7 +81,7 @@ export default function Step2Audience({ state, updateState, onBack, onNext }) {
       ) : (
         <div className="space-y-6">
           <div className="space-y-2.5">
-            <div className="text-xs font-bold text-[#4A423B]">Kategori Jenjang Pendidikan</div>
+            <div className="text-xs font-bold text-[#0F172A]">Kategori Jenjang Pendidikan</div>
             <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5">
               {JENJANG_KEYS.map((kat) => {
                 const active = state.jenjangKategori === kat;
@@ -105,7 +105,7 @@ export default function Step2Audience({ state, updateState, onBack, onNext }) {
 
           {state.jenjangKategori === 'Perguruan Tinggi' ? (
             <div className="space-y-2.5">
-              <div className="text-xs font-bold text-[#4A423B]">Program Studi / Jenjang Akademik</div>
+              <div className="text-xs font-bold text-[#0F172A]">Program Studi / Jenjang Akademik</div>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                 {PT_PROGRAMS.map((prog) => {
                   const active = state.programPerguruanTinggi === prog;
@@ -129,7 +129,7 @@ export default function Step2Audience({ state, updateState, onBack, onNext }) {
           ) : null}
 
           <div className="space-y-2.5">
-            <div className="text-xs font-bold text-[#4A423B]">
+            <div className="text-xs font-bold text-[#0F172A]">
               {state.jenjangKategori === 'Perguruan Tinggi' ? 'Pilih Semester' : 'Pilih Kelas / Tingkatan'}
             </div>
             <div className="flex flex-wrap gap-2">
@@ -217,13 +217,13 @@ export default function Step2Audience({ state, updateState, onBack, onNext }) {
         </div>
       )}
 
-      <div className="pt-3 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-3 border-t border-[#E2E8F0]">
-        <Button variant="light" icon={ArrowLeft} onClick={onBack}>
+      <div className="pt-4 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-3 border-t border-[#E2E8F0]">
+        <Button variant="light" size="lg" icon={ArrowLeft} onClick={onBack}>
           Kembali ke Menu
         </Button>
-        <Button variant="primary" size="lg" onClick={onNext}>
+        <Button variant="primary" size="xl" onClick={onNext}>
           Lanjut ke Materi
-          <ArrowRight className="w-4 h-4" />
+          <ArrowRight className="w-5 h-5" />
         </Button>
       </div>
     </Card>

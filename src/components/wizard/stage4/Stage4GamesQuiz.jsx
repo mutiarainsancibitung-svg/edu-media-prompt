@@ -79,10 +79,17 @@ export default function Stage4GamesQuiz({ state, updateState, onOpenAISettings }
                 </div>
               </div>
               <div className="flex items-center gap-2 shrink-0">
-                <Button size="xs" variant="light" icon={KeyRound} onClick={onOpenAISettings}>
+                <Button size="sm" variant="light" icon={KeyRound} onClick={onOpenAISettings}>
                   API Key
                 </Button>
-                <Button size="xs" variant="primary" icon={Sparkles} loading={loadingIdeas} onClick={handleGenerateQuizIdeas}>
+                <Button
+                  size="md"
+                  variant="primary"
+                  icon={Sparkles}
+                  loading={loadingIdeas}
+                  loadingText="Menghasilkan Ide..."
+                  onClick={handleGenerateQuizIdeas}
+                >
                   Generate / Refresh Ide AI
                 </Button>
               </div>
@@ -102,7 +109,7 @@ export default function Stage4GamesQuiz({ state, updateState, onOpenAISettings }
                       className={`rounded-xl border px-3 py-1.5 text-xs font-bold transition-all ${
                         active
                           ? 'bg-[#2563EB] text-white border-[#2563EB]'
-                          : 'bg-white text-[#1E293B] border-[#EBD1BE] hover:border-[#2563EB]'
+                          : 'bg-white text-[#1E293B] border-[#BFDBFE] hover:border-[#2563EB]'
                       }`}
                     >
                       {idea}
@@ -184,7 +191,7 @@ export default function Stage4GamesQuiz({ state, updateState, onOpenAISettings }
     return (
       <div className="space-y-5">
         <div className="space-y-2">
-          <div className="text-xs font-bold text-[#4A423B]">Pendekatan Perancangan Game</div>
+          <div className="text-xs font-bold text-[#0F172A]">Pendekatan Perancangan Game</div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {[
               {

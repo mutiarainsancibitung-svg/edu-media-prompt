@@ -40,7 +40,7 @@ export default function Stage4LKPD({ state, updateState }) {
   return (
     <div className="space-y-6">
       <div className="space-y-2.5">
-        <div className="text-xs font-bold text-[#4A423B]">Mode Utama LKPD</div>
+        <div className="text-xs font-bold text-[#0F172A]">Mode Utama LKPD</div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           {[
             {
@@ -193,8 +193,8 @@ export default function Stage4LKPD({ state, updateState }) {
       </div>
 
       {!isDigital ? (
-        <div className="rounded-2xl border border-[#C9E0DD] bg-[#EEF5F4]/65 p-4 space-y-4">
-          <div className="flex items-center gap-2 text-xs font-extrabold text-[#284D48]">
+        <div className="rounded-2xl border border-[#BAE6FD] bg-[#F0F9FF]/80 p-4 space-y-4">
+          <div className="flex items-center gap-2 text-xs font-extrabold text-[#0369A1]">
             <Layers className="w-4 h-4 text-[#0284C7]" />
             Pengaturan Tata Letak Cetak &amp; Kop Identitas
           </div>
@@ -266,9 +266,9 @@ export default function Stage4LKPD({ state, updateState }) {
           </div>
         </div>
       ) : (
-        <div className="rounded-2xl border border-[#CBDADF] bg-[#EDF3F4]/75 p-4 space-y-4">
-          <div className="flex items-center gap-2 text-xs font-extrabold text-[#3E5E61]">
-            <MonitorSmartphone className="w-4 h-4 text-[#5E8285]" />
+        <div className="rounded-2xl border border-[#BFDBFE] bg-[#EFF6FF]/75 p-4 space-y-4">
+          <div className="flex items-center gap-2 text-xs font-extrabold text-[#1E40AF]">
+            <MonitorSmartphone className="w-4 h-4 text-[#2563EB]" />
             Pengaturan LKPD Digital + Interaktif
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">

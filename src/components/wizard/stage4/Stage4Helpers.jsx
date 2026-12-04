@@ -40,7 +40,7 @@ export function ChipSelectGroup({ label, value, options = [], onChange, required
   return (
     <div className="space-y-2">
       {label ? (
-        <div className="text-xs font-bold text-[#4A423B]">
+        <div className="text-xs font-bold text-[#334155]">
           {label} {requiredMark ? <span className="text-rose-500">*</span> : null}
         </div>
       ) : null}
@@ -71,7 +71,7 @@ export function ChipSelectGroup({ label, value, options = [], onChange, required
 
 export function FeatureToggleRow({ title, description, checked, onChange, icon: Icon = Sparkles }) {
   return (
-    <label className="flex items-start justify-between gap-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] hover:bg-[#FDF3EC] p-3.5 cursor-pointer transition-colors">
+    <label className="flex items-start justify-between gap-3 rounded-xl border border-[#E2E8F0] bg-white hover:bg-[#EFF6FF]/60 p-3.5 cursor-pointer transition-colors">
       <div className="flex items-start gap-2.5 min-w-0">
         <div
           className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 mt-0.5 ${
@@ -103,7 +103,7 @@ export function MultiCheckGrid({ label, options = [], selected = [], onChange, c
 
   return (
     <div className="space-y-2">
-      {label ? <div className="text-xs font-bold text-[#4A423B]">{label}</div> : null}
+      {label ? <div className="text-xs font-bold text-[#334155]">{label}</div> : null}
       <div className={`grid grid-cols-1 ${columns} gap-2`}>
         {options.map((opt) => {
           const val = opt.value;
@@ -172,9 +172,9 @@ export function StudioBahasaAudioPlayer({ bahasaTarget }) {
   };
 
   return (
-    <div className="rounded-2xl border border-[#C9E0DD] bg-[#EEF5F4]/80 p-4 space-y-3">
+    <div className="rounded-2xl border border-[#BAE6FD] bg-[#F0F9FF]/80 p-4 space-y-3">
       <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2 text-xs font-extrabold text-[#284D48]">
+        <div className="flex items-center gap-2 text-xs font-extrabold text-[#0369A1]">
           <Volume2 className="w-4 h-4 text-[#0284C7]" />
           Pemutar Suara Browser (Web Speech API)
         </div>
@@ -190,15 +190,15 @@ export function StudioBahasaAudioPlayer({ bahasaTarget }) {
         value={sampleText}
         onChange={(e) => setSampleText(e.target.value)}
         placeholder="Tempel contoh kalimat listening di sini..."
-        className="w-full rounded-xl border border-[#C9E0DD] bg-white px-3 py-2 text-xs font-medium text-[#0F172A] outline-none focus:border-[#0284C7]"
+        className="w-full rounded-xl border border-[#BAE6FD] bg-white px-3 py-2 text-xs font-medium text-[#0F172A] outline-none focus:border-[#0284C7]"
       />
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <label className="flex items-center gap-2 text-xs font-bold text-[#284D48]">
+        <label className="flex items-center gap-2 text-xs font-bold text-[#0369A1]">
           <span>Kecepatan:</span>
           <select
             value={rate}
             onChange={(e) => setRate(e.target.value)}
-            className="rounded-lg border border-[#C9E0DD] bg-white px-2 py-1 text-xs font-semibold"
+            className="rounded-lg border border-[#BAE6FD] bg-white px-2 py-1 text-xs font-semibold"
           >
             <option value="0.75">0.75x (Pelan)</option>
             <option value="1">1.0x (Normal)</option>

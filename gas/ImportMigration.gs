@@ -108,22 +108,6 @@ function importDatabaseFromDriveJson(customFileName) {
   Logger.log('=== IMPOR DATABASE SELESAI ===');
   Logger.log(JSON.stringify(importedSummary));
 
-  try {
-    var ui = SpreadsheetApp.getUi();
-    ui.alert(
-      'Impor Database Selesai',
-      'Seluruh data SQL lama berhasil diimpor ke 8 sheet:\n' +
-        Object.keys(importedSummary)
-          .map(function (k) {
-            return '- ' + k + ': ' + importedSummary[k] + ' baris';
-          })
-          .join('\n'),
-      ui.ButtonSet.OK
-    );
-  } catch (e) {
-    // Dijalankan dari editor Apps Script (bukan UI Spreadsheet)
-  }
-
   return importedSummary;
 }
 
@@ -159,13 +143,6 @@ function verifyDatabaseStatus() {
   };
   Logger.log('=== STATUS DATABASE GOOGLE SHEETS ===');
   Logger.log(JSON.stringify(report, null, 2));
-
-  try {
-    var ui = SpreadsheetApp.getUi();
-    ui.alert('Status Database Google Sheets', JSON.stringify(report, null, 2), ui.ButtonSet.OK);
-  } catch (e) {
-    // Abaikan jika bukan konteks UI Spreadsheet
-  }
 
   return report;
 }

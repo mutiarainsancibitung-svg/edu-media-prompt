@@ -273,7 +273,7 @@ export function Stage4Storybook({ state, updateState }) {
       </div>
 
       {state.storybookCharacterMode === 'Karakter khusus' ? (
-        <div className="rounded-2xl border border-[#CBDADF] bg-[#EDF3F4]/60 p-4 grid grid-cols-1 sm:grid-cols-4 gap-4">
+        <div className="rounded-2xl border border-[#BFDBFE] bg-[#EFF6FF]/60 p-4 grid grid-cols-1 sm:grid-cols-4 gap-4">
           <InputField
             label="Jumlah Karakter Utama"
             type="number"

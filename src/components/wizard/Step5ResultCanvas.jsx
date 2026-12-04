@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   Sparkles,
@@ -23,6 +23,7 @@ import {
   sanitizeGeneratedMarkdownHtml,
 } from '../../utils/geminiClient';
 import { getEngineCompatibilitySummary } from '../../utils/promptBuilder';
+import { AI_ENGINE_CATEGORIES, AI_ENGINE_META, AiEngineLogo } from './AiEngineLogo';
 import Card from '../ui/Card';
 import Button from '../ui/Button';
 import Badge from '../ui/Badge';
@@ -38,12 +39,36 @@ export default function Step5ResultCanvas({
   onOpenAISettings,
   showToast,
 }) {
+  const [engineFilter, setEngineFilter] = useState('all');
   const [aiResponse, setAiResponse] = useState('');
   const [runningAi, setRunningAi] = useState(false);
+  const [elapsedSec, setElapsedSec] = useState('0.0');
   const [aiError, setAiError] = useState('');
   const [abortCtrl, setAbortCtrl] = useState(null);
   const [canvasMode, setCanvasMode] = useState('split');
   const [fullscreenOpen, setFullscreenOpen] = useState(false);
+
+  useEffect(() => {
+    if (!runningAi) return undefined;
+    const start = Date.now();
+    setElapsedSec('0.0');
+    const iv = setInterval(() => {
+      setElapsedSec(((Date.now() - start) / 1000).toFixed(1));
+    }, 100);
+    return () => clearInterval(iv);
+  }, [runningAi]);
+
+  const activeEngineObj = useMemo(
+    () => AI_ENGINES.find((e) => e.name === state.targetAI) || AI_ENGINES[0],
+    [state.targetAI]
+  );
+
+  const activeEngineMeta = AI_ENGINE_META[state.targetAI] || { badge: 'AI Engine' };
+
+  const visibleEngines = useMemo(() => {
+    if (engineFilter === 'all') return AI_ENGINES;
+    return AI_ENGINES.filter((eng) => (AI_ENGINE_META[eng.name]?.group || 'text') === engineFilter);
+  }, [engineFilter]);
 
   const compatibilityNote = useMemo(
     () => getEngineCompatibilitySummary(state.targetAI, state.jenisMedia, state),
@@ -84,7 +109,7 @@ export default function Step5ResultCanvas({
   const handleRunGemini = async () => {
     const { apiKey } = getAISettings();
     if (!apiKey) {
-      setAiError('API Key Gemini belum diisi. Klik Pengaturan Gemini Key terlebih dahulu.');
+      setAiError('API Key Gemini belum diisi. Klik Atur Gemini API Key terlebih dahulu.');
       onOpenAISettings?.();
       return;
     }
@@ -154,49 +179,80 @@ export default function Step5ResultCanvas({
 
   return (
     <div className="space-y-6">
-      <Card animate className="p-5 sm:p-7 space-y-5">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#E2E8F0] pb-4">
+      {/* BLOK 1: PEMILIH 19 AI ENGINE BERLOGO BRAND */}
+      <Card animate className="p-5 sm:p-8 space-y-6">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-[#E2E8F0] pb-5">
           <div>
-            <div className="inline-flex items-center gap-1.5 rounded-full bg-[#EFF6FF] border border-[#BFDBFE] px-3 py-1 text-xs font-extrabold text-[#1E40AF]">
+            <div className="inline-flex items-center gap-1.5 rounded-full bg-[#EFF6FF] border border-[#BFDBFE] px-3.5 py-1 text-xs font-extrabold text-[#1E40AF]">
               <Cpu className="w-3.5 h-3.5 text-[#2563EB]" />
               Langkah 5 dari 5 · Platform AI Tujuan
             </div>
-            <h2 className="text-xl sm:text-2xl font-black text-[#0F172A] mt-2">
-              Pilih Platform AI Tujuan (<span className="text-[#2563EB]">19 Engine</span>)
+            <h2 className="text-2xl sm:text-3xl font-black text-[#0F172A] tracking-tight mt-2.5">
+              Pilih Platform AI Tujuan (<span className="text-[#2563EB]">19 Engine Berlogo</span>)
             </h2>
-            <p className="text-sm text-[#475569] mt-0.5">
-              Instruksi prompt otomatis beradaptasi agar optimal di engine AI pilihan Anda.
+            <p className="text-sm text-[#475569] mt-1">
+              Setiap engine memiliki instruksi optimasi tersendiri agar format output sesuai kemampuan terbaiknya.
             </p>
           </div>
-          <Badge tone="orange" className="self-start sm:self-center">
-            Aktif: {state.targetAI}
-          </Badge>
+
+          {/* KARTU HIGHLIGHT AI ENGINE AKTIF */}
+          <div className="rounded-2xl border border-[#BFDBFE] bg-[#EFF6FF] px-4 py-3 flex items-center gap-3 self-start lg:self-center shrink-0">
+            <AiEngineLogo name={activeEngineObj.name} size="lg" />
+            <div>
+              <div className="text-[10px] font-extrabold uppercase tracking-wider text-[#1E40AF]">
+                Engine Dipilih · {activeEngineMeta.badge}
+              </div>
+              <div className="text-base font-black text-[#0F172A] leading-tight">{activeEngineObj.name}</div>
+              <div className="text-[11px] text-[#475569]">{activeEngineObj.desc}</div>
+            </div>
+          </div>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2.5">
-          {AI_ENGINES.map((engine) => {
+        {/* FILTER KATEGORI AI ENGINE */}
+        <div className="flex flex-wrap gap-2">
+          {AI_ENGINE_CATEGORIES.map((cat) => {
+            const active = engineFilter === cat.id;
+            return (
+              <button
+                key={cat.id}
+                type="button"
+                onClick={() => setEngineFilter(cat.id)}
+                className={`rounded-xl border px-4 py-2 text-xs font-extrabold transition-all ${
+                  active
+                    ? 'bg-[#2563EB] text-white border-[#2563EB] shadow-xs'
+                    : 'bg-[#F8FAFC] text-[#475569] border-[#E2E8F0] hover:border-[#2563EB]/60 hover:text-[#0F172A]'
+                }`}
+              >
+                {cat.label}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* GRID KARTU 19 AI ENGINE DENGAN LOGO */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          {visibleEngines.map((engine) => {
             const active = state.targetAI === engine.name;
+            const meta = AI_ENGINE_META[engine.name] || { badge: 'AI Engine' };
             return (
               <button
                 key={engine.name}
                 type="button"
                 onClick={() => updateState({ targetAI: engine.name })}
-                className={`rounded-xl border p-3 text-left transition-all flex items-start gap-2.5 ${
+                className={`group relative rounded-2xl border p-3.5 text-left transition-all flex items-center gap-3 ${
                   active
-                    ? 'bg-[#EFF6FF] border-[#2563EB] ring-2 ring-[#2563EB]/20 shadow-xs'
-                    : 'bg-white border-[#E2E8F0] hover:border-[#2563EB]/60 hover:bg-[#F8FAFC]'
+                    ? 'bg-[#EFF6FF] border-[#2563EB] ring-2 ring-[#2563EB]/20 shadow-soft'
+                    : 'bg-white border-[#E2E8F0] hover:border-[#2563EB]/60 hover:bg-[#F8FAFC] hover:shadow-xs'
                 }`}
               >
-                <span
-                  className={`w-8 h-8 rounded-lg text-[11px] font-black flex items-center justify-center shrink-0 ${
-                    active ? 'bg-[#2563EB] text-white' : 'bg-[#F8FAFC] border border-[#E2E8F0] text-[#1E293B]'
-                  }`}
-                >
-                  {engine.icon}
-                </span>
-                <div className="min-w-0">
-                  <div className="text-xs font-extrabold text-[#0F172A] truncate">{engine.name}</div>
-                  <div className="text-[10px] text-[#475569] line-clamp-1">{engine.desc}</div>
+                <AiEngineLogo name={engine.name} size="md" />
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="text-xs sm:text-sm font-extrabold text-[#0F172A] truncate">{engine.name}</span>
+                    {active ? <CheckCircle2 className="w-4 h-4 text-[#2563EB] shrink-0" /> : null}
+                  </div>
+                  <div className="text-[10px] font-bold text-[#2563EB] mt-0.5">{meta.badge}</div>
+                  <div className="text-[11px] text-[#64748B] line-clamp-1 mt-0.5">{engine.desc}</div>
                 </div>
               </button>
             );
@@ -211,26 +267,29 @@ export default function Step5ResultCanvas({
         </NoticeBanner>
       </Card>
 
-      <Card animate delay={0.05} className="p-5 sm:p-7 space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      {/* BLOK 2: PROMPT FINAL & EKSEKUSI GEMINI STUDIO (TOMBOL BESAR) */}
+      <Card animate delay={0.05} className="p-5 sm:p-8 space-y-5">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-[#E2E8F0] pb-4">
           <div>
-            <h3 className="text-lg font-extrabold text-[#0F172A] flex items-center gap-2">
+            <h3 className="text-lg sm:text-xl font-black text-[#0F172A] flex items-center gap-2">
               <Sparkles className="w-5 h-5 text-[#2563EB]" />
               Prompt Final Siap Pakai
             </h3>
-            <p className="text-xs text-[#475569] mt-0.5">
-              {promptText.length.toLocaleString('id-ID')} karakter · {wordCount.toLocaleString('id-ID')} kata
-            </p>
+            <div className="flex flex-wrap items-center gap-2 mt-1.5">
+              <Badge tone="slate">{promptText.length.toLocaleString('id-ID')} karakter</Badge>
+              <Badge tone="blue">{wordCount.toLocaleString('id-ID')} kata</Badge>
+              <Badge tone="orange">Engine: {state.targetAI}</Badge>
+            </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <Button size="sm" variant="light" icon={RefreshCw} onClick={onRegenerate}>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Button size="lg" variant="light" icon={RefreshCw} onClick={onRegenerate}>
               Regenerate
             </Button>
-            <Button size="sm" variant="light" icon={Download} onClick={handleDownloadPromptTxt}>
+            <Button size="lg" variant="outline" icon={Download} onClick={handleDownloadPromptTxt}>
               Unduh .txt
             </Button>
-            <Button size="sm" variant="primary" icon={Copy} onClick={handleCopyPrompt}>
+            <Button size="lg" variant="primary" icon={Copy} onClick={handleCopyPrompt}>
               Salin Prompt
             </Button>
           </div>
@@ -239,25 +298,32 @@ export default function Step5ResultCanvas({
         <textarea
           readOnly
           value={promptText}
-          rows={11}
-          className="w-full rounded-2xl border border-[#CBD5E1] bg-[#F8FAFC] p-4 text-xs sm:text-sm font-mono text-[#0F172A] leading-relaxed outline-none focus:border-[#2563EB]"
+          rows={12}
+          className="w-full rounded-2xl border border-[#CBD5E1] bg-[#F8FAFC] p-4 sm:p-5 text-xs sm:text-sm font-mono text-[#0F172A] leading-relaxed outline-none focus:border-[#2563EB]"
         />
 
-        <div className="pt-3 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 border-t border-[#E2E8F0]">
-          <Button variant="light" icon={ArrowLeft} onClick={onBack}>
+        {/* ACTION BAR BESAR LANGKAH 5 */}
+        <div className="pt-4 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 border-t border-[#E2E8F0]">
+          <Button variant="light" size="lg" icon={ArrowLeft} onClick={onBack} className="min-h-[52px]">
             Kembali ke Pengaturan
           </Button>
 
-          <div className="flex flex-wrap items-center justify-end gap-2">
-            <Button variant="outline" icon={KeyRound} onClick={onOpenAISettings}>
-              Pengaturan Gemini Key
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-end gap-3">
+            <Button variant="outline" size="lg" icon={KeyRound} onClick={onOpenAISettings} className="min-h-[52px]">
+              Atur Gemini API Key
             </Button>
             {runningAi ? (
-              <Button variant="danger" icon={Square} onClick={handleStopGemini}>
-                Hentikan Generasi
-              </Button>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <span className="inline-flex items-center gap-2 rounded-2xl border border-[#BFDBFE] bg-[#EFF6FF] px-4 py-3 text-xs font-extrabold text-[#1D4ED8]">
+                  <RefreshCw className="w-4 h-4 animate-spin" />
+                  <span>Berjalan ({elapsedSec} dtk)</span>
+                </span>
+                <Button variant="danger" size="xl" icon={Square} onClick={handleStopGemini}>
+                  Hentikan Generasi
+                </Button>
+              </div>
             ) : (
-              <Button variant="dark" size="lg" icon={Bot} onClick={handleRunGemini}>
+              <Button variant="dark" size="xl" icon={Bot} onClick={handleRunGemini} className="sm:min-w-[290px]">
                 Jalankan Langsung di Gemini AI
               </Button>
             )}
@@ -265,19 +331,20 @@ export default function Step5ResultCanvas({
         </div>
       </Card>
 
+      {/* BLOK 3: LIVE WEB CANVAS PREVIEW & HASIL AI */}
       {(aiResponse || aiError || runningAi) ? (
-        <Card animate className="p-5 sm:p-7 space-y-5">
+        <Card animate className="p-5 sm:p-8 space-y-5">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#E2E8F0] pb-4">
-            <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-[#2563EB] text-white flex items-center justify-center">
-                <Bot className="w-5 h-5" />
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-[#2563EB] text-white flex items-center justify-center shrink-0">
+                {runningAi ? <RefreshCw className="w-5 h-5 animate-spin" /> : <Bot className="w-5 h-5" />}
               </div>
               <div>
                 <h3 className="text-base sm:text-lg font-extrabold text-[#0F172A]">
                   Hasil Eksekusi Gemini AI &amp; Web Canvas
                 </h3>
                 <p className="text-xs text-[#475569]">
-                  {runningAi ? 'Sedang melakukan streaming jawaban...' : 'Output selesai dibuat.'}
+                  {runningAi ? `Sedang menyusun output secara real-time (${elapsedSec} detik)...` : 'Output selesai dibuat.'}
                 </p>
               </div>
             </div>
@@ -293,7 +360,7 @@ export default function Step5ResultCanvas({
 
           {extractedHtml ? (
             <div className="rounded-2xl border border-[#E2E8F0] overflow-hidden bg-[#0F172A]">
-              <div className="bg-[#0F172A] border-b border-[#3A3430] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+              <div className="bg-[#0F172A] border-b border-[#1E293B] px-4 py-3 flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5">
                   {[
                     { id: 'split', label: 'Split View', icon: Columns2 },
@@ -307,8 +374,8 @@ export default function Step5ResultCanvas({
                         key={tab.id}
                         type="button"
                         onClick={() => setCanvasMode(tab.id)}
-                        className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-bold transition-colors ${
-                          active ? 'bg-[#2563EB] text-white' : 'text-[#DED2C4] hover:bg-[#1E293B]'
+                        className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition-colors ${
+                          active ? 'bg-[#2563EB] text-white' : 'text-slate-300 hover:bg-[#1E293B]'
                         }`}
                       >
                         <Icon className="w-3.5 h-3.5" />
@@ -318,14 +385,14 @@ export default function Step5ResultCanvas({
                   })}
                 </div>
 
-                <div className="flex items-center gap-1.5">
-                  <Button size="xs" variant="light" icon={Copy} onClick={handleCopyHtml}>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button size="sm" variant="light" icon={Copy} onClick={handleCopyHtml}>
                     Salin HTML
                   </Button>
-                  <Button size="xs" variant="light" icon={Download} onClick={handleDownloadHtml}>
+                  <Button size="sm" variant="light" icon={Download} onClick={handleDownloadHtml}>
                     Unduh .html
                   </Button>
-                  <Button size="xs" variant="primary" icon={Maximize2} onClick={() => setFullscreenOpen(true)}>
+                  <Button size="sm" variant="primary" icon={Maximize2} onClick={() => setFullscreenOpen(true)}>
                     Layar Penuh
                   </Button>
                 </div>
@@ -333,7 +400,7 @@ export default function Step5ResultCanvas({
 
               <div className={`grid ${canvasMode === 'split' ? 'grid-cols-1 lg:grid-cols-2' : 'grid-cols-1'} bg-white`}>
                 {canvasMode !== 'preview' ? (
-                  <pre className="p-4 bg-[#0F172A] text-[#A9DFD8] text-xs font-mono overflow-auto max-h-[540px] border-b lg:border-b-0 lg:border-r border-[#3A3430]">
+                  <pre className="p-4 bg-[#0F172A] text-sky-200 text-xs font-mono overflow-auto max-h-[540px] border-b lg:border-b-0 lg:border-r border-[#1E293B]">
                     <code>{extractedHtml}</code>
                   </pre>
                 ) : null}
@@ -372,7 +439,7 @@ export default function Step5ResultCanvas({
         icon={Eye}
         maxWidth="max-w-6xl"
         headerRight={
-          <Button size="xs" variant="primary" icon={Download} onClick={handleDownloadHtml}>
+          <Button size="sm" variant="primary" icon={Download} onClick={handleDownloadHtml}>
             Unduh .html
           </Button>
         }
