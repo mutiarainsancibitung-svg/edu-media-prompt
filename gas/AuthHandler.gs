@@ -60,16 +60,24 @@ function createSessionRecord(userId, deviceId) {
     created_at: nowStr,
     last_seen_at: nowStr
   });
-  dbUpdateWhere(
-    'users',
-    function (u) { return Number(u.id) === Number(userId); },
-    function (u) { u.last_login_at = nowStr; return u; }
-  );
-  dbUpdateWhere(
-    'device_bindings',
-    function (d) { return Number(d.id) === Number(deviceId); },
-    function (d) { d.last_seen_at = nowStr; return d; }
-  );
+  var userRow = dbFindOne('users', function (u) {
+    return Number(u.id) === Number(userId);
+  });
+  if (userRow) {
+    dbUpdateRowByIndex('users', userRow._rowIndex, function (u) {
+      u.last_login_at = nowStr;
+      return u;
+    });
+  }
+  var devRow = dbFindOne('device_bindings', function (d) {
+    return Number(d.id) === Number(deviceId);
+  });
+  if (devRow) {
+    dbUpdateRowByIndex('device_bindings', devRow._rowIndex, function (d) {
+      d.last_seen_at = nowStr;
+      return d;
+    });
+  }
   return { sessionToken: sessionToken, expiresAt: expiresAt };
 }
 
@@ -116,23 +124,34 @@ function requireAuthenticatedSession(sessionToken, deviceToken, allowedRoles) {
     throw { code: 'FORBIDDEN', message: 'Akses ditolak. Peran akun tidak sesuai dengan portal ini.' };
   }
 
-  // Perbarui last_seen_at
-  var nowStr = formatWibDateTime();
-  dbUpdateWhere(
-    'sessions',
-    function (s) { return Number(s.id) === Number(session.id); },
-    function (s) { s.last_seen_at = nowStr; return s; }
-  );
-  dbUpdateWhere(
-    'device_bindings',
-    function (d) { return Number(d.id) === Number(device.id); },
-    function (d) { d.last_seen_at = nowStr; return d; }
-  );
+  // Perbarui last_seen_at secara hemat (maksimal setiap 3 menit sekali) agar tidak membebani Sheet
+  var nowMs = Date.now();
+  var throttleMs = 3 * 60 * 1000;
+  var nowStr = formatWibDateTime(new Date(nowMs));
+  var sessLastSeen = parseWibDateTime(session.last_seen_at);
+  if (!sessLastSeen || nowMs - sessLastSeen.getTime() >= throttleMs) {
+    dbUpdateRowByIndex('sessions', session._rowIndex, function (s) {
+      s.last_seen_at = nowStr;
+      return s;
+    });
+  }
+  var devLastSeen = parseWibDateTime(device.last_seen_at);
+  if (!devLastSeen || nowMs - devLastSeen.getTime() >= throttleMs) {
+    dbUpdateRowByIndex('device_bindings', device._rowIndex, function (d) {
+      d.last_seen_at = nowStr;
+      return d;
+    });
+  }
 
   return { user: user, device: device, session: session };
 }
 
 function handleGetPublicConfig() {
+  var cached = getCachedJson(CACHE_PUBLIC_CONFIG_KEY);
+  if (cached) {
+    return jsonOk(cached);
+  }
+
   ensureSheetsExist();
   var settings = getAllAppSettingsMap();
   var users = dbReadAll('users');
@@ -149,15 +168,18 @@ function handleGetPublicConfig() {
     logoUrl = 'https://lh3.googleusercontent.com/d/' + settings.app_logo_drive_id;
   }
 
-  return jsonOk({
+  var configData = {
     appName: settings.app_name || CONFIG_DEFAULTS.DEFAULT_APP_NAME,
     appTagline: settings.app_tagline !== undefined ? settings.app_tagline : CONFIG_DEFAULTS.DEFAULT_APP_TAGLINE,
     appCredit: settings.app_credit !== undefined ? settings.app_credit : CONFIG_DEFAULTS.DEFAULT_APP_CREDIT,
     appLogoUrl: logoUrl,
     appLogoFileName: settings.app_logo || '',
+    maxDevicesPerUser: getGlobalDeviceLimit(settings),
     installed: installed,
     setupRequired: !adminExists
-  });
+  };
+  setCachedJson(CACHE_PUBLIC_CONFIG_KEY, configData, CACHE_PUBLIC_TTL);
+  return jsonOk(configData);
 }
 
 function handleSetupAdmin(payload) {
@@ -276,21 +298,17 @@ function handleLogin(payload, clientMeta) {
       return Number(d.user_id) === Number(user.id);
     });
 
+    var activeDevices = [];
     var matchedActiveDevice = null;
-    var hasAnyActiveDevice = false;
-    var matchedRevokedDevice = false;
     var tokenHash = providedDeviceToken ? sha256Hex(providedDeviceToken) : '';
 
     for (var i = 0; i < devices.length; i++) {
       var d = devices[i];
-      var isActive = String(d.is_active) === '1';
-      if (isActive) {
-        hasAnyActiveDevice = true;
-        if (tokenHash && constantTimeEquals(String(d.token_hash), tokenHash)) {
+      if (String(d.is_active) === '1') {
+        activeDevices.push(d);
+        if (!matchedActiveDevice && tokenHash && constantTimeEquals(String(d.token_hash), tokenHash)) {
           matchedActiveDevice = d;
         }
-      } else if (tokenHash && constantTimeEquals(String(d.token_hash), tokenHash)) {
-        matchedRevokedDevice = true;
       }
     }
 
@@ -298,30 +316,39 @@ function handleLogin(payload, clientMeta) {
     var finalDeviceToken;
 
     if (portal === 'user') {
-      if (hasAnyActiveDevice && !matchedActiveDevice) {
+      var maxDevices = getEffectiveDeviceLimit(user.id);
+      if (matchedActiveDevice) {
+        finalDeviceId = Number(matchedActiveDevice.id);
+        finalDeviceToken = providedDeviceToken;
+      } else if (maxDevices > 0 && activeDevices.length >= maxDevices) {
         recordLoginFailure(email, fingerprint);
-        writeAuditLog(user.id, 'login_device_rejected', user.id, {});
-        return jsonError(
-          'DEVICE_LOCKED',
-          'Akun ini sudah terikat pada perangkat lain. Hubungi admin untuk reset perangkat sebelum berpindah perangkat.'
-        );
-      }
-      if (matchedRevokedDevice && !matchedActiveDevice) {
-        recordLoginFailure(email, fingerprint);
-        writeAuditLog(user.id, 'login_revoked_device_rejected', user.id, {});
-        return jsonError(
-          'DEVICE_REVOKED',
-          'Token perangkat ini telah dicabut oleh admin. Silakan login dari perangkat atau browser baru.'
-        );
-      }
-      if (!matchedActiveDevice) {
+        writeAuditLog(user.id, 'login_device_rejected', user.id, {
+          active_devices: activeDevices.length,
+          max_devices: maxDevices
+        });
+        var firstLabel = String((activeDevices[0] && activeDevices[0].device_label) || 'Perangkat terdaftar');
+        var lockMessage =
+          maxDevices === 1
+            ? 'Akun ini sudah terikat pada 1 perangkat lain (' +
+              firstLabel +
+              '). Hubungi admin untuk reset perangkat atau menambah batas perangkat.'
+            : 'Batas maksimal ' +
+              maxDevices +
+              ' perangkat aktif telah tercapai (' +
+              activeDevices.length +
+              '/' +
+              maxDevices +
+              ' terpakai). Hubungi admin untuk reset salah satu perangkat.';
+        return jsonError('DEVICE_LOCKED', lockMessage);
+      } else {
         var created = createDeviceRecord(user.id, clientMeta);
         finalDeviceId = created.deviceId;
         finalDeviceToken = created.deviceToken;
-        writeAuditLog(user.id, 'device_bound_on_login', user.id, {});
-      } else {
-        finalDeviceId = Number(matchedActiveDevice.id);
-        finalDeviceToken = providedDeviceToken;
+        writeAuditLog(user.id, 'device_bound_on_login', user.id, {
+          device_id: finalDeviceId,
+          active_count_after: activeDevices.length + 1,
+          max_devices: maxDevices
+        });
       }
     } else {
       // Admin dapat login di banyak perangkat secara bersamaan

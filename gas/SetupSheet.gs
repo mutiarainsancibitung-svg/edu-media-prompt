@@ -31,6 +31,9 @@ function setupDatabase() {
   if (!getAppSetting('app_credit', '')) {
     saveAppSetting('app_credit', CONFIG_DEFAULTS.DEFAULT_APP_CREDIT);
   }
+  if (!getAppSetting('max_devices_per_user', '')) {
+    saveAppSetting('max_devices_per_user', String(CONFIG_DEFAULTS.MAX_DEVICES_PER_USER));
+  }
 
   Logger.log('=== SETUP DATABASE SELESAI ===');
   Logger.log('Spreadsheet ID: ' + ss.getId());

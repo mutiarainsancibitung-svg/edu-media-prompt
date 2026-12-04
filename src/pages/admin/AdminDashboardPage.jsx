@@ -25,8 +25,12 @@ import {
   MailCheck,
   History,
   ArrowRight,
+  MonitorSmartphone,
+  CheckCircle2,
+  Unlink,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { useBranding } from '../../context/BrandingContext';
 import { useToast } from '../../context/ToastContext';
 import { callBackend } from '../../services/apiClient';
 import { downloadActivationCodesXlsx } from '../../utils/xlsxBuilder';
@@ -42,6 +46,51 @@ import Modal from '../../components/ui/Modal';
 import ConfirmModal from '../../components/ui/ConfirmModal';
 import { InputField, SelectField, TextareaField } from '../../components/ui/FormFields';
 
+const DASH_CACHE_KEY = 'edu_prompt_admin_dash_cache_v1';
+
+const DEVICE_LIMIT_CHOICES = [
+  { value: 1, title: '1 Perangkat', desc: 'Ketat (Mode Lama)' },
+  { value: 2, title: '2 Perangkat', desc: 'Laptop + HP / Tablet' },
+  { value: 3, title: '3 Perangkat', desc: 'Fleksibel (3 Device)' },
+  { value: 5, title: '5 Perangkat', desc: 'Multi-Perangkat' },
+  { value: 0, title: 'Tanpa Batas', desc: 'Bebas Login Banyak Device' },
+];
+
+const EMPTY_DASHBOARD = {
+  devicePolicy: { maxDevicesPerUser: 1, options: [1, 2, 3, 5, 0] },
+  stats: { totalUsers: 0, activeUsers: 0, availableCodes: 0, activeDevices: 0, totalReferrals: 0 },
+  users: [],
+  codes: [],
+  logs: [],
+};
+
+function formatDeviceLimitLabel(limit) {
+  const num = Number(limit);
+  if (num === 0) return 'Tanpa Batas';
+  return `${num || 1} Perangkat`;
+}
+
+function readCachedDashboard() {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.sessionStorage.getItem(DASH_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed && parsed.stats ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeCachedDashboard(data) {
+  if (typeof window === 'undefined' || !data) return;
+  try {
+    window.sessionStorage.setItem(DASH_CACHE_KEY, JSON.stringify(data));
+  } catch {
+    // Abaikan kuota storage
+  }
+}
+
 function toDatetimeLocalValue(wibStr) {
   if (!wibStr) return '';
   return String(wibStr).trim().replace(' ', 'T').slice(0, 16);
@@ -49,16 +98,21 @@ function toDatetimeLocalValue(wibStr) {
 
 export default function AdminDashboardPage() {
   const { adminAuth, getCredentials, logout } = useAuth();
+  const { refreshBranding } = useBranding();
   const { showToast } = useToast();
   const navigate = useNavigate();
 
-  const [dashboard, setDashboard] = useState({
-    stats: { totalUsers: 0, activeUsers: 0, availableCodes: 0, activeDevices: 0, totalReferrals: 0 },
-    users: [],
-    codes: [],
-    logs: [],
-  });
-  const [loading, setLoading] = useState(true);
+  const initialCached = useMemo(() => readCachedDashboard(), []);
+  const [dashboard, setDashboard] = useState(() => initialCached || EMPTY_DASHBOARD);
+  const [loading, setLoading] = useState(() => !initialCached);
+  const [refreshing, setRefreshing] = useState(false);
+  const [selectedDeviceLimit, setSelectedDeviceLimit] = useState(() =>
+    Number(initialCached?.devicePolicy?.maxDevicesPerUser ?? 1)
+  );
+  const [savingDevicePolicy, setSavingDevicePolicy] = useState(false);
+  const [deviceModal, setDeviceModal] = useState({ open: false, userId: null, customLimit: 'global' });
+  const [savingUserDeviceLimit, setSavingUserDeviceLimit] = useState(false);
+  const [resettingDeviceId, setResettingDeviceId] = useState(null);
   const [activeTab, setActiveTab] = useState('users');
 
   const [singleEmail, setSingleEmail] = useState('');
@@ -93,28 +147,107 @@ export default function AdminDashboardPage() {
   const [exporting, setExporting] = useState(false);
   const [backingUp, setBackingUp] = useState(false);
 
-  const loadDashboard = useCallback(async () => {
-    setLoading(true);
-    try {
-      const res = await callBackend('admin_dashboard', getCredentials('admin'));
-      if (res.data) {
-        setDashboard({
-          stats: res.data.stats || { totalUsers: 0, activeUsers: 0, availableCodes: 0, activeDevices: 0, totalReferrals: 0 },
-          users: res.data.users || [],
-          codes: res.data.codes || [],
-          logs: res.data.logs || [],
+  const loadDashboard = useCallback(
+    async ({ forceRefresh = false } = {}) => {
+      setRefreshing(true);
+      try {
+        const res = await callBackend('admin_dashboard', {
+          ...getCredentials('admin'),
+          forceRefresh,
         });
+        if (res.data) {
+          const nextData = {
+            devicePolicy: res.data.devicePolicy || { maxDevicesPerUser: 1, options: [1, 2, 3, 5, 0] },
+            stats: res.data.stats || EMPTY_DASHBOARD.stats,
+            users: res.data.users || [],
+            codes: res.data.codes || [],
+            logs: res.data.logs || [],
+          };
+          setDashboard(nextData);
+          setSelectedDeviceLimit(Number(nextData.devicePolicy.maxDevicesPerUser ?? 1));
+          writeCachedDashboard(nextData);
+        }
+      } catch (err) {
+        showToast(err.message || 'Gagal memuat dashboard admin.', 'error');
+      } finally {
+        setLoading(false);
+        setRefreshing(false);
       }
-    } catch (err) {
-      showToast(err.message || 'Gagal memuat dashboard admin.', 'error');
-    } finally {
-      setLoading(false);
-    }
-  }, [getCredentials, showToast]);
+    },
+    [getCredentials, showToast]
+  );
 
   useEffect(() => {
     loadDashboard();
   }, [loadDashboard]);
+
+  const activeDeviceModalUser = useMemo(() => {
+    if (!deviceModal.open || !deviceModal.userId) return null;
+    return dashboard.users.find((u) => Number(u.id) === Number(deviceModal.userId)) || null;
+  }, [dashboard.users, deviceModal.open, deviceModal.userId]);
+
+  const handleSaveGlobalDevicePolicy = async () => {
+    setSavingDevicePolicy(true);
+    try {
+      const res = await callBackend('admin_update_device_policy', {
+        ...getCredentials('admin'),
+        maxDevicesPerUser: Number(selectedDeviceLimit),
+      });
+      showToast(res.message || 'Pengaturan batas perangkat disimpan.');
+      await Promise.all([loadDashboard(), refreshBranding()]);
+    } catch (err) {
+      showToast(err.message || 'Gagal menyimpan pengaturan perangkat.', 'error');
+    } finally {
+      setSavingDevicePolicy(false);
+    }
+  };
+
+  const openDeviceModal = (user) => {
+    setDeviceModal({
+      open: true,
+      userId: user.id,
+      customLimit:
+        user.customDeviceLimit !== null && user.customDeviceLimit !== undefined
+          ? String(user.customDeviceLimit)
+          : 'global',
+    });
+  };
+
+  const handleSaveUserDeviceLimit = async () => {
+    if (!activeDeviceModalUser) return;
+    setSavingUserDeviceLimit(true);
+    try {
+      const val = deviceModal.customLimit === 'global' ? 'global' : Number(deviceModal.customLimit);
+      const res = await callBackend('admin_update_device_policy', {
+        ...getCredentials('admin'),
+        userId: activeDeviceModalUser.id,
+        userDeviceLimit: val,
+      });
+      showToast(res.message || 'Batas perangkat pengguna diperbarui.');
+      await loadDashboard();
+    } catch (err) {
+      showToast(err.message || 'Gagal memperbarui batas perangkat pengguna.', 'error');
+    } finally {
+      setSavingUserDeviceLimit(false);
+    }
+  };
+
+  const handleResetSingleDevice = async (userId, deviceId) => {
+    setResettingDeviceId(deviceId);
+    try {
+      const res = await callBackend('admin_reset_device', {
+        ...getCredentials('admin'),
+        userId,
+        deviceId,
+      });
+      showToast(res.message || 'Perangkat dilepas.');
+      await loadDashboard();
+    } catch (err) {
+      showToast(err.message || 'Gagal melepas perangkat.', 'error');
+    } finally {
+      setResettingDeviceId(null);
+    }
+  };
 
   const copyText = async (text, label = 'Teks') => {
     try {
@@ -298,7 +431,13 @@ export default function AdminDashboardPage() {
                 Generator
               </Button>
             </Link>
-            <Button size="xs" variant="light" icon={RefreshCw} loading={loading} onClick={loadDashboard}>
+            <Button
+              size="xs"
+              variant="light"
+              icon={RefreshCw}
+              loading={refreshing || loading}
+              onClick={() => loadDashboard({ forceRefresh: true })}
+            >
               Segarkan
             </Button>
             <Button
@@ -352,6 +491,71 @@ export default function AdminDashboardPage() {
           <StatCard label="Kode Tersedia" value={dashboard.stats.availableCodes} icon={Ticket} accent="sky" delay={0.08} />
           <StatCard label="Perangkat Aktif" value={dashboard.stats.activeDevices} icon={Smartphone} accent="amber" delay={0.12} />
           <StatCard label="Total Referral" value={dashboard.stats.totalReferrals} icon={Share2} accent="orange" delay={0.16} />
+        </section>
+
+        {/* PENGATURAN PERANGKAT (MULTI-DEVICE) */}
+        <section>
+          <Card animate delay={0.06} className="p-5 sm:p-6 space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#EFE4D8] pb-4">
+              <div className="flex items-start sm:items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-[#FBECE2] border border-[#F0CEB9] text-[#D96B27] flex items-center justify-center shrink-0">
+                  <MonitorSmartphone className="w-5 h-5" />
+                </div>
+                <div>
+                  <h2 className="text-base sm:text-lg font-black text-[#221F1D]">
+                    Pengaturan Batas Perangkat (Device Policy)
+                  </h2>
+                  <p className="text-xs text-[#6C6259]">
+                    Pilih berapa perangkat/browser berbeda yang dapat dipakai setiap akun pengguna secara bersamaan.
+                  </p>
+                </div>
+              </div>
+              <Badge tone="green" className="self-start sm:self-center shrink-0">
+                Aktif Saat Ini: {formatDeviceLimitLabel(dashboard.devicePolicy?.maxDevicesPerUser ?? 1)}
+              </Badge>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+              {DEVICE_LIMIT_CHOICES.map((opt) => {
+                const isSelected = Number(selectedDeviceLimit) === opt.value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() => setSelectedDeviceLimit(opt.value)}
+                    className={`text-left rounded-2xl border p-3.5 transition-all relative ${
+                      isSelected
+                        ? 'border-[#D96B27] bg-[#FDF3EC] shadow-xs ring-2 ring-[#D96B27]/20'
+                        : 'border-[#EAE0D5] bg-[#FAF6F0]/60 hover:bg-white hover:border-[#D7C6B3]'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-1.5">
+                      <span className="text-sm font-black text-[#221F1D]">{opt.title}</span>
+                      {isSelected ? <CheckCircle2 className="w-4 h-4 text-[#D96B27] shrink-0" /> : null}
+                    </div>
+                    <div className="text-[11px] text-[#6C6259] mt-1 leading-snug">{opt.desc}</div>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
+              <p className="text-[11px] text-[#6C6259]">
+                Perubahan berlaku langsung untuk login baru. Anda juga bisa memberi batas khusus per akun di tabel Pengguna.
+              </p>
+              <Button
+                type="button"
+                variant="primary"
+                size="sm"
+                icon={MonitorSmartphone}
+                loading={savingDevicePolicy}
+                onClick={handleSaveGlobalDevicePolicy}
+                className="shrink-0"
+              >
+                Simpan Pengaturan Device
+              </Button>
+            </div>
+          </Card>
         </section>
 
         {/* SECTION 2: SOFT PEACH BAND — PENERBITAN KODE AKTIVASI */}
@@ -583,14 +787,42 @@ export default function AdminDashboardPage() {
                             </Badge>
                           </td>
                           <td className="px-4 py-3 text-xs text-[#6C6259]">
-                            {u.device ? (
-                              <div>
-                                <div className="font-bold text-[#221F1D]">{u.device.label}</div>
-                                <div className="text-[11px] text-[#857A70]">Aktif: {u.device.lastSeenAt}</div>
-                              </div>
-                            ) : (
-                              <span className="text-[#A59A8F]">Belum terikat</span>
-                            )}
+                            {(() => {
+                              const count = u.deviceCount ?? (u.device ? 1 : 0);
+                              const limit =
+                                u.effectiveDeviceLimit !== undefined
+                                  ? Number(u.effectiveDeviceLimit)
+                                  : Number(dashboard.devicePolicy?.maxDevicesPerUser ?? 1);
+                              const limitText = limit === 0 ? 'Tanpa Batas' : `${limit} maks`;
+                              const devicesList = u.devices?.length ? u.devices : u.device ? [u.device] : [];
+                              const atLimit = limit > 0 && count >= limit;
+                              return (
+                                <div className="space-y-1">
+                                  <div className="flex flex-wrap items-center gap-1.5">
+                                    <Badge tone={count === 0 ? 'slate' : atLimit ? 'amber' : 'green'}>
+                                      {count} / {limit === 0 ? '∞' : limit} Device
+                                    </Badge>
+                                    {u.customDeviceLimit !== null && u.customDeviceLimit !== undefined ? (
+                                      <Badge tone="orange">Kustom ({limitText})</Badge>
+                                    ) : null}
+                                  </div>
+                                  {devicesList.length > 0 ? (
+                                    <div>
+                                      <div className="font-bold text-[#221F1D] truncate max-w-[200px]">
+                                        {devicesList[0].label}
+                                      </div>
+                                      <div className="text-[11px] text-[#857A70]">
+                                        {devicesList.length > 1
+                                          ? `+${devicesList.length - 1} perangkat lain · Aktif: ${devicesList[0].lastSeenAt}`
+                                          : `Aktif: ${devicesList[0].lastSeenAt}`}
+                                      </div>
+                                    </div>
+                                  ) : (
+                                    <span className="text-[#A59A8F]">Belum ada perangkat terikat</span>
+                                  )}
+                                </div>
+                              );
+                            })()}
                           </td>
                           <td className="px-4 py-3 text-xs">
                             <div className="font-mono font-bold text-[#221F1D]">{u.referralCode || '-'}</div>
@@ -657,24 +889,9 @@ export default function AdminDashboardPage() {
                                 size="xs"
                                 variant="light"
                                 icon={Smartphone}
-                                onClick={() =>
-                                  runConfirmedAction({
-                                    title: 'Reset Ikatan Perangkat',
-                                    message: `Lepaskan perangkat yang saat ini terikat dengan ${u.email} sehingga pengguna bisa login di perangkat baru?`,
-                                    confirmLabel: 'Reset Perangkat',
-                                    confirmVariant: 'dark',
-                                    onConfirm: async () => {
-                                      const res = await callBackend('admin_reset_device', {
-                                        ...getCredentials('admin'),
-                                        userId: u.id,
-                                      });
-                                      showToast(res.message || 'Perangkat direset.');
-                                      await loadDashboard();
-                                    },
-                                  })
-                                }
+                                onClick={() => openDeviceModal(u)}
                               >
-                                Reset Device
+                                Kelola Device ({u.deviceCount ?? (u.device ? 1 : 0)})
                               </Button>
 
                               <Button
@@ -1072,6 +1289,137 @@ export default function AdminDashboardPage() {
                   Salin
                 </Button>
               </div>
+            </div>
+          </div>
+        ) : null}
+      </Modal>
+
+      <Modal
+        open={deviceModal.open && !!activeDeviceModalUser}
+        onClose={() => setDeviceModal({ open: false, userId: null, customLimit: 'global' })}
+        title={activeDeviceModalUser ? `Kelola Perangkat — ${activeDeviceModalUser.name}` : 'Kelola Perangkat'}
+        icon={MonitorSmartphone}
+        maxWidth="max-w-lg"
+      >
+        {activeDeviceModalUser ? (
+          <div className="space-y-5">
+            <div className="rounded-2xl border border-[#EAE0D5] bg-[#FAF6F0] p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div className="text-xs font-extrabold text-[#221F1D]">
+                    Batas Perangkat Khusus Akun
+                  </div>
+                  <div className="text-[11px] text-[#6C6259]">
+                    {activeDeviceModalUser.email}
+                  </div>
+                </div>
+                <Badge tone={activeDeviceModalUser.customDeviceLimit !== null ? 'orange' : 'slate'}>
+                  {activeDeviceModalUser.customDeviceLimit !== null
+                    ? `Kustom: ${formatDeviceLimitLabel(activeDeviceModalUser.customDeviceLimit)}`
+                    : `Global (${formatDeviceLimitLabel(dashboard.devicePolicy?.maxDevicesPerUser ?? 1)})`}
+                </Badge>
+              </div>
+
+              <div className="flex flex-col sm:flex-row gap-2.5 sm:items-end">
+                <div className="flex-1">
+                  <SelectField
+                    label="Pilihan Batas Akun"
+                    value={deviceModal.customLimit}
+                    onChange={(e) =>
+                      setDeviceModal((prev) => ({ ...prev, customLimit: e.target.value }))
+                    }
+                  >
+                    <option value="global">
+                      Ikut Pengaturan Global ({formatDeviceLimitLabel(dashboard.devicePolicy?.maxDevicesPerUser ?? 1)})
+                    </option>
+                    <option value="1">1 Perangkat (Ketat)</option>
+                    <option value="2">2 Perangkat</option>
+                    <option value="3">3 Perangkat</option>
+                    <option value="5">5 Perangkat</option>
+                    <option value="0">Tanpa Batas</option>
+                  </SelectField>
+                </div>
+                <Button
+                  size="sm"
+                  variant="primary"
+                  loading={savingUserDeviceLimit}
+                  onClick={handleSaveUserDeviceLimit}
+                >
+                  Simpan Batas
+                </Button>
+              </div>
+            </div>
+
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between">
+                <div className="text-xs font-extrabold uppercase tracking-wider text-[#6C6259]">
+                  Perangkat Aktif Terdaftar ({activeDeviceModalUser.devices?.length || 0})
+                </div>
+                {(activeDeviceModalUser.devices?.length || 0) > 0 ? (
+                  <Button
+                    size="xs"
+                    variant="danger"
+                    icon={Unlink}
+                    onClick={() =>
+                      runConfirmedAction({
+                        title: 'Reset Semua Perangkat',
+                        message: `Lepaskan seluruh (${activeDeviceModalUser.devices.length}) perangkat aktif milik ${activeDeviceModalUser.email}?`,
+                        confirmLabel: 'Reset Semua',
+                        variant: 'danger',
+                        onConfirm: async () => {
+                          const res = await callBackend('admin_reset_device', {
+                            ...getCredentials('admin'),
+                            userId: activeDeviceModalUser.id,
+                          });
+                          showToast(res.message || 'Semua perangkat direset.');
+                          await loadDashboard();
+                        },
+                      })
+                    }
+                  >
+                    Reset Semua
+                  </Button>
+                ) : null}
+              </div>
+
+              {(activeDeviceModalUser.devices?.length || 0) === 0 ? (
+                <div className="rounded-2xl border border-dashed border-[#DDD0C0] bg-white px-4 py-6 text-center text-xs text-[#857A70]">
+                  Belum ada perangkat aktif yang terikat dengan akun ini.
+                </div>
+              ) : (
+                <div className="max-h-64 overflow-y-auto space-y-2 pr-0.5">
+                  {activeDeviceModalUser.devices.map((dev, idx) => (
+                    <div
+                      key={dev.id}
+                      className="rounded-xl border border-[#EAE0D5] bg-white px-3.5 py-2.5 flex items-center justify-between gap-3"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <Smartphone className="w-3.5 h-3.5 text-[#D96B27] shrink-0" />
+                          <span className="text-xs font-extrabold text-[#221F1D] truncate">
+                            #{idx + 1} · {dev.label}
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-[#6C6259] mt-0.5">
+                          {[dev.os, dev.browser, dev.type].filter(Boolean).join(' · ') || 'Browser'}
+                        </div>
+                        <div className="text-[11px] text-[#857A70]">
+                          Terakhir aktif: {dev.lastSeenAt || dev.createdAt || '-'}
+                        </div>
+                      </div>
+                      <Button
+                        size="xs"
+                        variant="light"
+                        loading={resettingDeviceId === dev.id}
+                        onClick={() => handleResetSingleDevice(activeDeviceModalUser.id, dev.id)}
+                        className="shrink-0"
+                      >
+                        Lepas
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         ) : null}

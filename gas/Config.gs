@@ -9,12 +9,15 @@ var CONFIG_DEFAULTS = {
   RATE_LIMIT_MAX_ATTEMPTS: 10,
   RATE_LIMIT_WINDOW_MINUTES: 15,
   RESET_LIMIT_MAX_ATTEMPTS: 5,
+  MAX_DEVICES_PER_USER: 1,
   DRIVE_FOLDER_NAME: 'EduPromptMedia_Assets',
   BACKUP_SUBFOLDER_NAME: 'Backups',
   DEFAULT_APP_NAME: 'Edu-Prompt Media',
   DEFAULT_APP_TAGLINE: 'by Sulthan Hadist',
   DEFAULT_APP_CREDIT: 'by Sulthan Hadist'
 };
+
+var _MEM_SPREADSHEET = null;
 
 var SHEET_SCHEMAS = {
   users: [
@@ -112,16 +115,36 @@ function setScriptProp(key, value) {
 }
 
 function getSpreadsheet() {
+  if (_MEM_SPREADSHEET) {
+    return _MEM_SPREADSHEET;
+  }
   var id = getScriptProp('SPREADSHEET_ID', '');
   if (id) {
-    return SpreadsheetApp.openById(id);
+    _MEM_SPREADSHEET = SpreadsheetApp.openById(id);
+    return _MEM_SPREADSHEET;
   }
   var active = SpreadsheetApp.getActiveSpreadsheet();
   if (active) {
     setScriptProp('SPREADSHEET_ID', active.getId());
-    return active;
+    _MEM_SPREADSHEET = active;
+    return _MEM_SPREADSHEET;
   }
   throw new Error('SPREADSHEET_ID belum diatur di Script Properties dan script tidak terikat ke Google Sheet.');
+}
+
+function normalizeDeviceLimit(rawValue, fallbackValue) {
+  var fallback = fallbackValue !== undefined ? fallbackValue : CONFIG_DEFAULTS.MAX_DEVICES_PER_USER;
+  if (rawValue === null || rawValue === undefined || String(rawValue).trim() === '') {
+    return fallback;
+  }
+  var parsed = parseInt(String(rawValue).trim(), 10);
+  if (isNaN(parsed) || parsed < 0) {
+    return fallback;
+  }
+  if (parsed > 25) {
+    return 25;
+  }
+  return parsed;
 }
 
 function getSessionHours() {

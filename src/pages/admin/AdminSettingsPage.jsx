@@ -11,7 +11,7 @@ import Button from '../../components/ui/Button';
 import Badge from '../../components/ui/Badge';
 import NoticeBanner from '../../components/ui/NoticeBanner';
 import EditorialFooter from '../../components/ui/EditorialFooter';
-import { InputField } from '../../components/ui/FormFields';
+import { InputField, SelectField } from '../../components/ui/FormFields';
 
 const MAX_LOGO_BYTES = 2 * 1024 * 1024;
 const ALLOWED_MIME = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
@@ -25,6 +25,9 @@ export default function AdminSettingsPage() {
   const [appName, setAppName] = useState(branding.appName || '');
   const [appTagline, setAppTagline] = useState(branding.appTagline || '');
   const [appCredit, setAppCredit] = useState(branding.appCredit || '');
+  const [maxDevicesPerUser, setMaxDevicesPerUser] = useState(
+    String(branding.maxDevicesPerUser !== undefined ? branding.maxDevicesPerUser : 1)
+  );
   const [removeLogo, setRemoveLogo] = useState(false);
   const [logoUpload, setLogoUpload] = useState(null);
   const [previewUrl, setPreviewUrl] = useState(branding.appLogoUrl || '');
@@ -35,6 +38,9 @@ export default function AdminSettingsPage() {
     setAppName(branding.appName || '');
     setAppTagline(branding.appTagline || '');
     setAppCredit(branding.appCredit || '');
+    if (branding.maxDevicesPerUser !== undefined) {
+      setMaxDevicesPerUser(String(branding.maxDevicesPerUser));
+    }
     setPreviewUrl(branding.appLogoUrl || '');
   }, [branding]);
 
@@ -81,6 +87,7 @@ export default function AdminSettingsPage() {
         appName: appName.trim(),
         appTagline: appTagline.trim(),
         appCredit: appCredit.trim(),
+        maxDevicesPerUser: Number(maxDevicesPerUser),
         removeLogo,
         logoUpload: removeLogo ? null : logoUpload,
       });
@@ -195,12 +202,26 @@ export default function AdminSettingsPage() {
                 />
               </div>
 
-              <InputField
-                label="Kredit Footer"
-                value={appCredit}
-                onChange={(e) => setAppCredit(e.target.value)}
-                placeholder="by Sulthan Hadist"
-              />
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <InputField
+                  label="Kredit Footer"
+                  value={appCredit}
+                  onChange={(e) => setAppCredit(e.target.value)}
+                  placeholder="by Sulthan Hadist"
+                />
+                <SelectField
+                  label="Batas Maksimal Perangkat per User"
+                  value={maxDevicesPerUser}
+                  onChange={(e) => setMaxDevicesPerUser(e.target.value)}
+                  hint="Dapat diatur juga langsung dari Dashboard Admin atau per akun."
+                >
+                  <option value="1">1 Perangkat (Ketat)</option>
+                  <option value="2">2 Perangkat (Laptop + HP)</option>
+                  <option value="3">3 Perangkat</option>
+                  <option value="5">5 Perangkat</option>
+                  <option value="0">Tanpa Batas (Multi-Device Bebas)</option>
+                </SelectField>
+              </div>
 
               <div className="rounded-2xl border border-[#EAE0D5] bg-[#FAF6F0] p-4 sm:p-5 space-y-3">
                 <div className="text-xs font-bold text-[#4A423B]">Unggah File Logo Baru</div>

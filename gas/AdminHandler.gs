@@ -7,14 +7,20 @@
 function handleAdminDashboard(payload) {
   try {
     var auth = requireAuthenticatedSession(payload.sessionToken, payload.deviceToken, ['admin']);
-    var allUsers = dbReadAll('users');
-    var allDevices = dbReadAll('device_bindings');
-    var allCodes = dbReadAll('access_codes');
-    var allLogs = dbReadAll('audit_logs');
+    var readOpts = { bypassCache: Boolean(payload.forceRefresh) };
+    if (readOpts.bypassCache) {
+      _MEM_TABLES = {};
+    }
+    var allUsers = dbReadAll('users', readOpts);
+    var allDevices = dbReadAll('device_bindings', readOpts);
+    var allCodes = dbReadAll('access_codes', readOpts);
+    var settingsMap = getAllAppSettingsMap(readOpts);
+    var allLogs = dbReadTail('audit_logs', 100, readOpts);
+    var globalDeviceLimit = getGlobalDeviceLimit(settingsMap);
 
     var userById = {};
     var referralCounts = {};
-    var activeDeviceByUser = {};
+    var activeDevicesByUser = {};
     var normalUsers = [];
     var totalUsers = 0;
     var activeUsers = 0;
@@ -36,7 +42,17 @@ function handleAdminDashboard(payload) {
       if (String(dev.is_active) === '1') {
         var owner = userById[String(dev.user_id)];
         if (owner && String(owner.role) === 'user') {
-          activeDeviceByUser[String(dev.user_id)] = dev;
+          var uidKey = String(dev.user_id);
+          if (!activeDevicesByUser[uidKey]) activeDevicesByUser[uidKey] = [];
+          activeDevicesByUser[uidKey].push({
+            id: Number(dev.id),
+            label: String(dev.device_label || 'Browser'),
+            browser: String(dev.browser || ''),
+            os: String(dev.operating_system || ''),
+            type: String(dev.device_type || ''),
+            lastSeenAt: String(dev.last_seen_at || ''),
+            createdAt: String(dev.created_at || '')
+          });
           activeDevices++;
         }
       }
@@ -47,7 +63,14 @@ function handleAdminDashboard(payload) {
       if (String(usr.role) !== 'user') continue;
       totalUsers++;
       if (String(usr.status) === 'active') activeUsers++;
-      var bound = activeDeviceByUser[String(usr.id)] || null;
+      var uidStr = String(usr.id);
+      var userDevices = activeDevicesByUser[uidStr] || [];
+      userDevices.sort(function (a, b) {
+        return String(b.lastSeenAt || b.createdAt).localeCompare(String(a.lastSeenAt || a.createdAt));
+      });
+      var customLimit = getUserCustomDeviceLimit(usr.id, settingsMap);
+      var effLimit = customLimit !== null ? customLimit : globalDeviceLimit;
+
       normalUsers.push({
         id: Number(usr.id),
         name: String(usr.name || ''),
@@ -55,19 +78,14 @@ function handleAdminDashboard(payload) {
         status: String(usr.status || 'active'),
         mustChangePassword: String(usr.must_change_password) === '1',
         referralCode: String(usr.referral_code || ''),
-        referralCount: referralCounts[String(usr.id)] || 0,
+        referralCount: referralCounts[uidStr] || 0,
         createdAt: String(usr.created_at || ''),
         lastLoginAt: String(usr.last_login_at || ''),
-        device: bound
-          ? {
-              id: Number(bound.id),
-              label: String(bound.device_label || 'Browser'),
-              browser: String(bound.browser || ''),
-              os: String(bound.operating_system || ''),
-              type: String(bound.device_type || ''),
-              lastSeenAt: String(bound.last_seen_at || '')
-            }
-          : null
+        device: userDevices[0] || null,
+        devices: userDevices,
+        deviceCount: userDevices.length,
+        customDeviceLimit: customLimit,
+        effectiveDeviceLimit: effLimit
       });
     }
 
@@ -128,6 +146,10 @@ function handleAdminDashboard(payload) {
 
     return jsonOk({
       admin: sanitizeUserPayload(auth.user, 0),
+      devicePolicy: {
+        maxDevicesPerUser: globalDeviceLimit,
+        options: [1, 2, 3, 5, 0]
+      },
       stats: {
         totalUsers: totalUsers,
         activeUsers: activeUsers,
@@ -246,6 +268,7 @@ function handleAdminCreateBulkCodes(payload) {
       var expiresAt = days === 0 ? '' : addDaysToNow(days);
       var nowStr = formatWibDateTime();
       var createdCodes = [];
+      var recordsToInsert = [];
       var registeredSkipped = [];
 
       for (var i = 0; i < uniqueEmails.length; i++) {
@@ -258,7 +281,7 @@ function handleAdminCreateBulkCodes(payload) {
         var hash = hashAccessCode(code);
         hashSet[hash] = true;
 
-        dbInsert('access_codes', {
+        recordsToInsert.push({
           code_hash: hash,
           code_encrypted: encryptAccessCode(code),
           assigned_email: targetEmail,
@@ -272,6 +295,10 @@ function handleAdminCreateBulkCodes(payload) {
           created_at: nowStr
         });
         createdCodes.push({ email: targetEmail, code: code });
+      }
+
+      if (recordsToInsert.length > 0) {
+        dbInsertMany('access_codes', recordsToInsert);
       }
 
       writeAuditLog(auth.user.id, 'bulk_access_codes_created', null, {
@@ -543,11 +570,34 @@ function handleAdminResetDevice(payload) {
   try {
     var auth = requireAuthenticatedSession(payload.sessionToken, payload.deviceToken, ['admin']);
     var userId = Number(payload.userId || 0);
+    var deviceId = Number(payload.deviceId || 0);
     return withDbLock(function () {
       var target = dbFindOne('users', function (u) { return Number(u.id) === userId && String(u.role) === 'user'; });
       if (!target) return jsonError('NOT_FOUND', 'Akun pengguna tidak ditemukan.');
 
       var nowStr = formatWibDateTime();
+      if (deviceId > 0) {
+        var devFound = dbFindOne('device_bindings', function (d) {
+          return Number(d.id) === deviceId && Number(d.user_id) === userId && String(d.is_active) === '1';
+        });
+        if (!devFound) {
+          return jsonError('NOT_FOUND', 'Perangkat aktif yang dipilih tidak ditemukan.');
+        }
+        dbUpdateWhere(
+          'sessions',
+          function (s) {
+            return Number(s.user_id) === userId && Number(s.device_id) === deviceId && String(s.revoked_at || '').trim() === '';
+          },
+          function (s) { s.revoked_at = nowStr; return s; }
+        );
+        dbUpdateRowByIndex('device_bindings', devFound._rowIndex, function (d) {
+          d.is_active = '0';
+          return d;
+        });
+        writeAuditLog(auth.user.id, 'device_reset_by_admin', userId, { device_id: deviceId });
+        return jsonOk(null, 'Perangkat "' + String(devFound.device_label || '#' + deviceId) + '" berhasil dilepas.');
+      }
+
       dbUpdateWhere(
         'sessions',
         function (s) { return Number(s.user_id) === userId && String(s.revoked_at || '').trim() === ''; },
@@ -558,11 +608,82 @@ function handleAdminResetDevice(payload) {
         function (d) { return Number(d.user_id) === userId && String(d.is_active) === '1'; },
         function (d) { d.is_active = '0'; return d; }
       );
-      writeAuditLog(auth.user.id, 'device_reset_by_admin', userId, {});
-      return jsonOk(null, 'Ikatan perangkat direset. Pengguna dapat login dari perangkat baru berikutnya.');
+      writeAuditLog(auth.user.id, 'device_reset_by_admin', userId, { scope: 'all' });
+      return jsonOk(null, 'Semua ikatan perangkat pengguna direset. Pengguna dapat login dari perangkat baru.');
     });
   } catch (err) {
     return jsonError(err.code || 'ERROR', err.message || 'Gagal mereset perangkat.');
+  }
+}
+
+function handleAdminUpdateDevicePolicy(payload) {
+  try {
+    var auth = requireAuthenticatedSession(payload.sessionToken, payload.deviceToken, ['admin']);
+    var hasGlobal = payload.maxDevicesPerUser !== undefined && payload.maxDevicesPerUser !== null && String(payload.maxDevicesPerUser).trim() !== '';
+    var targetUserId = Number(payload.userId || 0);
+    var hasUserLimit = targetUserId > 0 && payload.userDeviceLimit !== undefined;
+
+    if (!hasGlobal && !hasUserLimit) {
+      return jsonError('VALIDATION_ERROR', 'Pilih pengaturan batas perangkat yang ingin disimpan.');
+    }
+
+    return withDbLock(function () {
+      var messages = [];
+
+      if (hasGlobal) {
+        var parsedGlobal = normalizeDeviceLimit(payload.maxDevicesPerUser, -1);
+        if (parsedGlobal < 0) {
+          return jsonError('VALIDATION_ERROR', 'Nilai batas perangkat global tidak valid.');
+        }
+        saveAppSetting('max_devices_per_user', String(parsedGlobal));
+        writeAuditLog(auth.user.id, 'device_policy_updated', null, {
+          max_devices_per_user: parsedGlobal
+        });
+        messages.push(
+          parsedGlobal === 0
+            ? 'Batas perangkat global diatur ke Tanpa Batas (multi-device).'
+            : 'Batas perangkat global diatur maksimal ' + parsedGlobal + ' perangkat per akun.'
+        );
+      }
+
+      if (hasUserLimit) {
+        var target = dbFindOne('users', function (u) {
+          return Number(u.id) === targetUserId && String(u.role) === 'user';
+        });
+        if (!target) {
+          return jsonError('NOT_FOUND', 'Akun pengguna tidak ditemukan.');
+        }
+        var rawUserLimit = payload.userDeviceLimit;
+        var key = 'user_device_limit_' + String(targetUserId);
+        if (rawUserLimit === null || rawUserLimit === '' || String(rawUserLimit).trim() === 'global') {
+          deleteAppSetting(key);
+          writeAuditLog(auth.user.id, 'user_device_limit_updated', targetUserId, { mode: 'global' });
+          messages.push('Batas perangkat ' + target.email + ' dikembalikan mengikuti pengaturan global.');
+        } else {
+          var parsedUser = normalizeDeviceLimit(rawUserLimit, -1);
+          if (parsedUser < 0) {
+            return jsonError('VALIDATION_ERROR', 'Nilai batas perangkat pengguna tidak valid.');
+          }
+          saveAppSetting(key, String(parsedUser));
+          writeAuditLog(auth.user.id, 'user_device_limit_updated', targetUserId, {
+            max_devices: parsedUser
+          });
+          messages.push(
+            parsedUser === 0
+              ? 'Akun ' + target.email + ' kini diizinkan login di Tanpa Batas perangkat.'
+              : 'Akun ' + target.email + ' dibatasi maksimal ' + parsedUser + ' perangkat.'
+          );
+        }
+      }
+
+      var currentGlobal = getGlobalDeviceLimit();
+      return jsonOk(
+        { maxDevicesPerUser: currentGlobal },
+        messages.join(' ')
+      );
+    });
+  } catch (err) {
+    return jsonError(err.code || 'ERROR', err.message || 'Gagal memperbarui kebijakan perangkat.');
   }
 }
 
@@ -583,6 +704,7 @@ function handleAdminDeleteUser(payload) {
       dbDeleteWhere('sessions', function (s) { return Number(s.user_id) === userId; });
       dbDeleteWhere('device_bindings', function (d) { return Number(d.user_id) === userId; });
       dbDeleteWhere('password_resets', function (r) { return Number(r.user_id) === userId; });
+      deleteAppSetting('user_device_limit_' + String(userId));
       dbUpdateWhere(
         'access_codes',
         function (c) { return Number(c.used_by_user_id) === userId; },
@@ -747,12 +869,22 @@ function handleAdminUpdateSettings(payload) {
       saveAppSetting('app_logo_drive_id', savedDriveId);
       saveAppSetting('app_logo_url', savedLogoUrl);
 
+      var savedDeviceLimit = getGlobalDeviceLimit();
+      if (payload.maxDevicesPerUser !== undefined && payload.maxDevicesPerUser !== null && String(payload.maxDevicesPerUser).trim() !== '') {
+        var parsedLimit = normalizeDeviceLimit(payload.maxDevicesPerUser, -1);
+        if (parsedLimit >= 0) {
+          saveAppSetting('max_devices_per_user', String(parsedLimit));
+          savedDeviceLimit = parsedLimit;
+        }
+      }
+
       writeAuditLog(auth.user.id, 'app_branding_updated', auth.user.id, {
         app_name: newName,
         app_tagline: newTagline,
         app_credit: newCredit,
         logo_changed: logoChanged,
-        logo_removed: removeLogo && !(logoUpload && logoUpload.base64)
+        logo_removed: removeLogo && !(logoUpload && logoUpload.base64),
+        max_devices_per_user: savedDeviceLimit
       });
 
       return jsonOk({
@@ -760,8 +892,9 @@ function handleAdminUpdateSettings(payload) {
         appTagline: newTagline,
         appCredit: newCredit,
         appLogoUrl: savedLogoUrl,
-        appLogoFileName: savedFileName
-      }, 'Pengaturan branding aplikasi berhasil disimpan ke Google Sheets & Google Drive.');
+        appLogoFileName: savedFileName,
+        maxDevicesPerUser: savedDeviceLimit
+      }, 'Pengaturan aplikasi berhasil disimpan ke Google Sheets & Google Drive.');
     });
   } catch (err) {
     return jsonError(err.code || 'ERROR', err.message || 'Gagal menyimpan pengaturan aplikasi.');

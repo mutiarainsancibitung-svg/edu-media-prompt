@@ -7,10 +7,12 @@ const KEYS = {
   user: {
     session: 'mim_user_session_token',
     device: 'mim_user_device_token',
+    profile: 'mim_user_cached_profile_v1',
   },
   admin: {
     session: 'mim_admin_session_token',
     device: 'mim_admin_device_token',
+    profile: 'mim_admin_cached_profile_v1',
   },
 };
 
@@ -26,20 +28,50 @@ function getStoredTokens(portal) {
   }
 }
 
-function saveStoredTokens(portal, sessionToken, deviceToken) {
+function saveStoredTokens(portal, sessionToken, deviceToken, userProfile) {
   const map = KEYS[portal] || KEYS.user;
   try {
     if (sessionToken) localStorage.setItem(map.session, sessionToken);
     if (deviceToken) localStorage.setItem(map.device, deviceToken);
+    if (userProfile) localStorage.setItem(map.profile, JSON.stringify(userProfile));
   } catch {
     // Abaikan bila browser memblokir storage
   }
+}
+
+function getCachedProfile(portal) {
+  const map = KEYS[portal] || KEYS.user;
+  try {
+    const raw = localStorage.getItem(map.profile);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed && parsed.id ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function getInitialPortalState(portal) {
+  if (typeof window === 'undefined') return { user: null, loading: true };
+  const tokens = getStoredTokens(portal);
+  if (!tokens.sessionToken || !tokens.deviceToken) {
+    return { user: null, loading: false };
+  }
+  const cached = getCachedProfile(portal);
+  if (cached) {
+    return { user: cached, loading: false };
+  }
+  return { user: null, loading: true };
 }
 
 function clearSessionToken(portal) {
   const map = KEYS[portal] || KEYS.user;
   try {
     localStorage.removeItem(map.session);
+    localStorage.removeItem(map.profile);
+    if (portal === 'admin') {
+      sessionStorage.removeItem('edu_prompt_admin_dash_cache_v1');
+    }
     // Pertahankan deviceToken agar aturan device binding tetap konsisten seperti cookie MIM_DEVICE
   } catch {
     // Abaikan
@@ -47,8 +79,8 @@ function clearSessionToken(portal) {
 }
 
 export function AuthProvider({ children }) {
-  const [userAuth, setUserAuth] = useState({ user: null, loading: true });
-  const [adminAuth, setAdminAuth] = useState({ user: null, loading: true });
+  const [userAuth, setUserAuth] = useState(() => getInitialPortalState('user'));
+  const [adminAuth, setAdminAuth] = useState(() => getInitialPortalState('admin'));
 
   const refreshPortal = useCallback(async (portal) => {
     const tokens = getStoredTokens(portal);
@@ -63,11 +95,24 @@ export function AuthProvider({ children }) {
         sessionToken: tokens.sessionToken,
         deviceToken: tokens.deviceToken,
       });
+      saveStoredTokens(portal, '', '', res.data.user);
       setter({ user: res.data.user, loading: false });
       return res.data.user;
-    } catch {
-      clearSessionToken(portal);
-      setter({ user: null, loading: false });
+    } catch (err) {
+      const authErrorCodes = [
+        'UNAUTHORIZED',
+        'SESSION_INVALID',
+        'SESSION_EXPIRED',
+        'ACCOUNT_INACTIVE',
+        'DEVICE_REVOKED',
+        'FORBIDDEN',
+      ];
+      if (!err?.code || authErrorCodes.includes(err.code)) {
+        clearSessionToken(portal);
+        setter({ user: null, loading: false });
+      } else {
+        setter((prev) => ({ user: prev.user, loading: false }));
+      }
       return null;
     }
   }, []);
@@ -85,7 +130,7 @@ export function AuthProvider({ children }) {
       password,
       deviceToken: tokens.deviceToken,
     });
-    saveStoredTokens(portal, res.data.sessionToken, res.data.deviceToken);
+    saveStoredTokens(portal, res.data.sessionToken, res.data.deviceToken, res.data.user);
     const setter = portal === 'admin' ? setAdminAuth : setUserAuth;
     setter({ user: res.data.user, loading: false });
     return res.data;
@@ -93,7 +138,7 @@ export function AuthProvider({ children }) {
 
   const register = useCallback(async (form) => {
     const res = await callBackend('register', form);
-    saveStoredTokens('user', res.data.sessionToken, res.data.deviceToken);
+    saveStoredTokens('user', res.data.sessionToken, res.data.deviceToken, res.data.user);
     setUserAuth({ user: res.data.user, loading: false });
     return res.data;
   }, []);

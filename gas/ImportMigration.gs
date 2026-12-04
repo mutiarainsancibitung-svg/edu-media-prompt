@@ -96,6 +96,7 @@ function importDatabaseFromDriveJson(customFileName) {
   }
 
   SpreadsheetApp.flush();
+  invalidateAllSheetCaches();
   Logger.log('=== IMPOR DATABASE SELESAI ===');
   Logger.log(JSON.stringify(importedSummary));
 

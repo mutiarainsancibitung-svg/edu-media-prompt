@@ -81,6 +81,8 @@ function doPost(e) {
         return handleAdminClearAuditLogs(payload);
       case 'admin_update_settings':
         return handleAdminUpdateSettings(payload);
+      case 'admin_update_device_policy':
+        return handleAdminUpdateDevicePolicy(payload);
 
       default:
         return jsonError('UNKNOWN_ACTION', 'Aksi "' + action + '" tidak dikenali oleh server.');
