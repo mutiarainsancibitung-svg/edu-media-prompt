@@ -17,6 +17,7 @@ function handleAdminDashboard(payload) {
     var settingsMap = getAllAppSettingsMap(readOpts);
     var allLogs = dbReadTail('audit_logs', 100, readOpts);
     var globalDeviceLimit = getGlobalDeviceLimit(settingsMap);
+    var schemaStatus = checkDatabaseSchemaSyncStatus(readOpts.bypassCache);
 
     var userById = {};
     var referralCounts = {};
@@ -68,8 +69,11 @@ function handleAdminDashboard(payload) {
       userDevices.sort(function (a, b) {
         return String(b.lastSeenAt || b.createdAt).localeCompare(String(a.lastSeenAt || a.createdAt));
       });
-      var customLimit = getUserCustomDeviceLimit(usr.id, settingsMap);
+      var customLimit = getUserCustomDeviceLimit(usr, settingsMap);
       var effLimit = customLimit !== null ? customLimit : globalDeviceLimit;
+      var acctExpStr = String(usr.expires_at || '');
+      var acctExpDate = parseWibDateTime(acctExpStr);
+      var acctIsExpired = Boolean(acctExpDate && acctExpDate.getTime() <= Date.now());
 
       normalUsers.push({
         id: Number(usr.id),
@@ -79,6 +83,8 @@ function handleAdminDashboard(payload) {
         mustChangePassword: String(usr.must_change_password) === '1',
         referralCode: String(usr.referral_code || ''),
         referralCount: referralCounts[uidStr] || 0,
+        expiresAt: acctExpStr,
+        isExpired: acctIsExpired,
         createdAt: String(usr.created_at || ''),
         lastLoginAt: String(usr.last_login_at || ''),
         device: userDevices[0] || null,
@@ -109,6 +115,12 @@ function handleAdminDashboard(payload) {
       codeItems.push({
         id: Number(codeRow.id),
         assignedEmail: String(codeRow.assigned_email || ''),
+        assignedName: String(codeRow.assigned_name || ''),
+        maxDevices:
+          codeRow.max_devices !== undefined && String(codeRow.max_devices).trim() !== ''
+            ? normalizeDeviceLimit(codeRow.max_devices, null)
+            : null,
+        accountExpiresAt: String(codeRow.account_expires_at || ''),
         expiresAt: String(codeRow.expires_at || ''),
         maxUses: Number(codeRow.max_uses || 1),
         usedCount: Number(codeRow.used_count || 0),
@@ -146,6 +158,7 @@ function handleAdminDashboard(payload) {
 
     return jsonOk({
       admin: sanitizeUserPayload(auth.user, 0),
+      schemaStatus: schemaStatus,
       devicePolicy: {
         maxDevicesPerUser: globalDeviceLimit,
         options: [1, 2, 3, 5, 0]
@@ -654,24 +667,18 @@ function handleAdminUpdateDevicePolicy(payload) {
           return jsonError('NOT_FOUND', 'Akun pengguna tidak ditemukan.');
         }
         var rawUserLimit = payload.userDeviceLimit;
-        var key = 'user_device_limit_' + String(targetUserId);
-        if (rawUserLimit === null || rawUserLimit === '' || String(rawUserLimit).trim() === 'global') {
-          deleteAppSetting(key);
+        var updatedCustom = setUserDeviceLimit(targetUserId, rawUserLimit);
+        if (updatedCustom === null) {
           writeAuditLog(auth.user.id, 'user_device_limit_updated', targetUserId, { mode: 'global' });
           messages.push('Batas perangkat ' + target.email + ' dikembalikan mengikuti pengaturan global.');
         } else {
-          var parsedUser = normalizeDeviceLimit(rawUserLimit, -1);
-          if (parsedUser < 0) {
-            return jsonError('VALIDATION_ERROR', 'Nilai batas perangkat pengguna tidak valid.');
-          }
-          saveAppSetting(key, String(parsedUser));
           writeAuditLog(auth.user.id, 'user_device_limit_updated', targetUserId, {
-            max_devices: parsedUser
+            max_devices: updatedCustom
           });
           messages.push(
-            parsedUser === 0
+            updatedCustom === 0
               ? 'Akun ' + target.email + ' kini diizinkan login di Tanpa Batas perangkat.'
-              : 'Akun ' + target.email + ' dibatasi maksimal ' + parsedUser + ' perangkat.'
+              : 'Akun ' + target.email + ' dibatasi maksimal ' + updatedCustom + ' perangkat.'
           );
         }
       }
@@ -684,6 +691,491 @@ function handleAdminUpdateDevicePolicy(payload) {
     });
   } catch (err) {
     return jsonError(err.code || 'ERROR', err.message || 'Gagal memperbarui kebijakan perangkat.');
+  }
+}
+
+function normalizeOptionalUserMaxDevicesStr(rawDevice) {
+  if (rawDevice === null || rawDevice === undefined) return '';
+  var s = String(rawDevice).trim().toLowerCase();
+  if (!s || s === 'global' || s === 'ikut global' || s === 'ikut pengaturan global' || s === 'default') {
+    return '';
+  }
+  var parsed = normalizeDeviceLimit(rawDevice, -1);
+  if (parsed < 0) return '';
+  return String(parsed);
+}
+
+function formatDeviceLimitText(maxDevicesStr, globalLimit) {
+  if (!maxDevicesStr && maxDevicesStr !== '0') {
+    return globalLimit === 0 ? 'Tanpa Batas (Global)' : globalLimit + ' Perangkat (Global)';
+  }
+  var n = Number(maxDevicesStr);
+  return n === 0 ? 'Tanpa Batas' : n + ' Perangkat';
+}
+
+function resolveManualCodeString(rawCode, existingHashSet) {
+  var trimmed = String(rawCode || '').trim().toUpperCase();
+  if (!trimmed || trimmed.indexOf('AUTO') === 0) {
+    var gen = generateUniqueActivationCode(existingHashSet);
+    existingHashSet[hashAccessCode(gen)] = true;
+    return gen;
+  }
+  var cleaned = trimmed.replace(/[^A-Z0-9\-_]/g, '');
+  if (cleaned.length < 4 || cleaned.length > 64) {
+    throw { code: 'VALIDATION_ERROR', message: 'Kode aktivasi kustom harus 4-64 karakter huruf/angka/tanda hubung.' };
+  }
+  var h = hashAccessCode(cleaned);
+  if (existingHashSet[h]) {
+    throw { code: 'CODE_EXISTS', message: 'Kode "' + cleaned + '" sudah terdaftar. Gunakan kode lain atau pilih Generate Otomatis.' };
+  }
+  existingHashSet[h] = true;
+  return cleaned;
+}
+
+/**
+ * Pendaftaran User Manual oleh Admin:
+ * 1. Nama Lengkap, 2. Email, 3. Generate Kode, 4. Masa Berlaku, 5. Jumlah Device
+ */
+function handleAdminCreateUserManual(payload) {
+  try {
+    var auth = requireAuthenticatedSession(payload.sessionToken, payload.deviceToken, ['admin']);
+    var name = String(payload.name || '').trim();
+    var email = normalizeEmail(payload.email);
+    var rawCode = String(payload.accessCode || '');
+    var rawExpiry = payload.expiresAt !== undefined && String(payload.expiresAt).trim() !== ''
+      ? payload.expiresAt
+      : payload.expiresDays;
+    var maxDevicesStr = normalizeOptionalUserMaxDevicesStr(payload.maxDevices);
+    var sendEmailFlag = payload.sendEmail !== false;
+
+    if (name.length < 2 || name.length > 120) {
+      return jsonError('VALIDATION_ERROR', 'Nama lengkap harus 2 sampai 120 karakter.');
+    }
+    if (!isValidEmail(email)) {
+      return jsonError('VALIDATION_ERROR', 'Format email pengguna tidak valid.');
+    }
+
+    var expiresAtStr = parseExpiryInputToWib(rawExpiry);
+
+    return withDbLock(function () {
+      ensureSheetsExist();
+      var allUsers = dbReadAll('users');
+      var referralSet = {};
+      for (var u = 0; u < allUsers.length; u++) {
+        if (normalizeEmail(allUsers[u].email) === email) {
+          return jsonError('EMAIL_EXISTS', 'Email "' + email + '" sudah terdaftar sebagai akun pengguna.');
+        }
+        if (allUsers[u].referral_code) {
+          referralSet[String(allUsers[u].referral_code).toUpperCase()] = true;
+        }
+      }
+
+      var allCodes = dbReadAll('access_codes');
+      var hashSet = {};
+      for (var c = 0; c < allCodes.length; c++) {
+        hashSet[String(allCodes[c].code_hash)] = true;
+      }
+
+      var finalCode = resolveManualCodeString(rawCode, hashSet);
+      var tempPassword = generateTemporaryPassword();
+      var newReferralCode = generateUniqueReferralCode(referralSet);
+      var nowStr = formatWibDateTime();
+
+      var newUser = dbInsert('users', {
+        name: name,
+        email: email,
+        referral_code: newReferralCode,
+        referred_by_user_id: '',
+        password_hash: hashPassword(tempPassword),
+        must_change_password: '1',
+        role: 'user',
+        status: 'active',
+        created_at: nowStr,
+        last_login_at: '',
+        max_devices: maxDevicesStr,
+        expires_at: expiresAtStr
+      });
+
+      dbInsert('access_codes', {
+        code_hash: hashAccessCode(finalCode),
+        code_encrypted: encryptAccessCode(finalCode),
+        assigned_email: email,
+        created_by: Number(auth.user.id),
+        expires_at: expiresAtStr,
+        max_uses: '1',
+        used_count: '1',
+        used_by_user_id: String(newUser.id),
+        used_at: nowStr,
+        status: 'used',
+        created_at: nowStr,
+        assigned_name: name,
+        max_devices: maxDevicesStr,
+        account_expires_at: expiresAtStr
+      });
+
+      var globalLimit = getGlobalDeviceLimit();
+      var deviceLimitLabel = formatDeviceLimitText(maxDevicesStr, globalLimit);
+      var expiresLabel = expiresAtStr ? expiresAtStr + ' WIB' : 'Tanpa batas waktu';
+
+      var emailSent = false;
+      var emailError = '';
+      if (sendEmailFlag) {
+        try {
+          var appName = getAppSetting('app_name', CONFIG_DEFAULTS.DEFAULT_APP_NAME);
+          var baseUrl = getAllowedAppBaseUrl(payload.appOrigin);
+          var loginUrl = baseUrl ? baseUrl + '/login' : '';
+          sendWelcomeAccountEmail({
+            to: email,
+            name: name,
+            appName: appName,
+            accessCode: finalCode,
+            temporaryPassword: tempPassword,
+            expiresLabel: expiresLabel,
+            deviceLimitLabel: deviceLimitLabel,
+            loginUrl: loginUrl
+          });
+          emailSent = true;
+        } catch (mailErr) {
+          emailError = mailErr.message || String(mailErr);
+        }
+      }
+
+      writeAuditLog(auth.user.id, 'user_manual_registered_by_admin', newUser.id, {
+        email: email,
+        expires_at: expiresAtStr || null,
+        max_devices: maxDevicesStr || 'global',
+        email_sent: emailSent
+      });
+
+      return jsonOk(
+        {
+          id: Number(newUser.id),
+          name: name,
+          email: email,
+          code: finalCode,
+          temporaryPassword: tempPassword,
+          expiresAt: expiresAtStr,
+          expiresLabel: expiresLabel,
+          maxDevices: maxDevicesStr === '' ? null : Number(maxDevicesStr),
+          deviceLimitLabel: deviceLimitLabel,
+          emailSent: emailSent,
+          emailError: emailError
+        },
+        'Pengguna "' + name + '" berhasil didaftarkan.'
+      );
+    });
+  } catch (err) {
+    return jsonError(err.code || 'ERROR', err.message || 'Gagal mendaftarkan pengguna manual.');
+  }
+}
+
+/**
+ * Generate & Daftarkan User Massal (dari Upload Template Excel ber-trigger atau daftar form).
+ * Menggunakan batch write dbInsertMany untuk kecepatan tinggi.
+ */
+function handleAdminBulkRegisterUsers(payload) {
+  try {
+    var auth = requireAuthenticatedSession(payload.sessionToken, payload.deviceToken, ['admin']);
+    var rawEntries = Array.isArray(payload.entries) ? payload.entries : [];
+    var sendEmails = Boolean(payload.sendEmails);
+
+    if (rawEntries.length === 0) {
+      return jsonError('VALIDATION_ERROR', 'Daftar pengguna kosong. Unggah file Excel atau masukkan minimal 1 baris data.');
+    }
+    if (rawEntries.length > 200) {
+      return jsonError('VALIDATION_ERROR', 'Maksimal 200 pengguna untuk satu kali proses massal.');
+    }
+
+    return withDbLock(function () {
+      ensureSheetsExist();
+      var existingUsers = dbReadAll('users');
+      var emailExistsSet = {};
+      var referralSet = {};
+      for (var u = 0; u < existingUsers.length; u++) {
+        emailExistsSet[normalizeEmail(existingUsers[u].email)] = true;
+        if (existingUsers[u].referral_code) {
+          referralSet[String(existingUsers[u].referral_code).toUpperCase()] = true;
+        }
+      }
+
+      var existingCodes = dbReadAll('access_codes');
+      var hashSet = {};
+      for (var c = 0; c < existingCodes.length; c++) {
+        hashSet[String(existingCodes[c].code_hash)] = true;
+      }
+
+      var nextUserId = dbNextId('users');
+      var nextCodeId = dbNextId('access_codes');
+      var nowStr = formatWibDateTime();
+      var globalLimit = getGlobalDeviceLimit();
+
+      var usersBatch = [];
+      var codesBatch = [];
+      var results = [];
+      var createdMetaList = [];
+      var createdCount = 0;
+      var skippedCount = 0;
+      var seenBatchEmail = {};
+      var pbkdf2Iterations = rawEntries.length > 5 ? 1000 : 8000;
+
+      for (var i = 0; i < rawEntries.length; i++) {
+        var row = rawEntries[i] || {};
+        var name = String(row.name || '').trim();
+        var email = normalizeEmail(row.email);
+        var rawCode = String(row.accessCode || '');
+        var rawExpiry = row.expiresAt !== undefined && String(row.expiresAt).trim() !== ''
+          ? row.expiresAt
+          : row.expiresDays;
+        var maxDevicesStr = normalizeOptionalUserMaxDevicesStr(row.maxDevices);
+
+        if (!name && !email) continue;
+
+        if (name.length < 2 || !isValidEmail(email)) {
+          skippedCount++;
+          results.push({
+            name: name || '-',
+            email: email || '-',
+            code: '',
+            temporaryPassword: '',
+            expiresAt: '',
+            expiresLabel: '-',
+            deviceLimitLabel: '-',
+            status: 'skipped',
+            note: 'Nama atau format email tidak valid',
+            emailSent: false
+          });
+          continue;
+        }
+
+        if (emailExistsSet[email] || seenBatchEmail[email]) {
+          skippedCount++;
+          results.push({
+            name: name,
+            email: email,
+            code: '',
+            temporaryPassword: '',
+            expiresAt: '',
+            expiresLabel: '-',
+            deviceLimitLabel: '-',
+            status: 'skipped',
+            note: 'Email sudah terdaftar atau duplikat di file',
+            emailSent: false
+          });
+          continue;
+        }
+
+        var expiresAtStr = '';
+        try {
+          expiresAtStr = parseExpiryInputToWib(rawExpiry);
+        } catch (expErr) {
+          skippedCount++;
+          results.push({
+            name: name,
+            email: email,
+            code: '',
+            temporaryPassword: '',
+            expiresAt: '',
+            expiresLabel: '-',
+            deviceLimitLabel: '-',
+            status: 'skipped',
+            note: expErr.message || 'Format masa berlaku tidak valid',
+            emailSent: false
+          });
+          continue;
+        }
+
+        var finalCode = '';
+        try {
+          finalCode = resolveManualCodeString(rawCode, hashSet);
+        } catch (codeErr) {
+          skippedCount++;
+          results.push({
+            name: name,
+            email: email,
+            code: String(rawCode || ''),
+            temporaryPassword: '',
+            expiresAt: '',
+            expiresLabel: '-',
+            deviceLimitLabel: '-',
+            status: 'skipped',
+            note: codeErr.message || 'Kode aktivasi konflik',
+            emailSent: false
+          });
+          continue;
+        }
+
+        seenBatchEmail[email] = true;
+        emailExistsSet[email] = true;
+
+        var assignedUserId = nextUserId++;
+        var assignedCodeId = nextCodeId++;
+        var tempPassword = generateTemporaryPassword();
+        var referralCode = generateUniqueReferralCode(referralSet);
+        referralSet[referralCode] = true;
+
+        usersBatch.push({
+          id: String(assignedUserId),
+          name: name,
+          email: email,
+          referral_code: referralCode,
+          referred_by_user_id: '',
+          password_hash: hashPassword(tempPassword, pbkdf2Iterations),
+          must_change_password: '1',
+          role: 'user',
+          status: 'active',
+          created_at: nowStr,
+          last_login_at: '',
+          max_devices: maxDevicesStr,
+          expires_at: expiresAtStr
+        });
+
+        codesBatch.push({
+          id: String(assignedCodeId),
+          code_hash: hashAccessCode(finalCode),
+          code_encrypted: encryptAccessCode(finalCode),
+          assigned_email: email,
+          created_by: Number(auth.user.id),
+          expires_at: expiresAtStr,
+          max_uses: '1',
+          used_count: '1',
+          used_by_user_id: String(assignedUserId),
+          used_at: nowStr,
+          status: 'used',
+          created_at: nowStr,
+          assigned_name: name,
+          max_devices: maxDevicesStr,
+          account_expires_at: expiresAtStr
+        });
+
+        var devLabel = formatDeviceLimitText(maxDevicesStr, globalLimit);
+        var expLabel = expiresAtStr ? expiresAtStr + ' WIB' : 'Tanpa Batas';
+        var resultEntry = {
+          userId: assignedUserId,
+          name: name,
+          email: email,
+          code: finalCode,
+          temporaryPassword: tempPassword,
+          expiresAt: expiresAtStr,
+          expiresLabel: expLabel,
+          deviceLimitLabel: devLabel,
+          status: 'created',
+          note: 'Akun aktif siap digunakan',
+          emailSent: false
+        };
+        createdMetaList.push(resultEntry);
+        results.push(resultEntry);
+        createdCount++;
+      }
+
+      if (usersBatch.length > 0) {
+        dbInsertMany('users', usersBatch);
+        dbInsertMany('access_codes', codesBatch);
+      }
+
+      var emailsSent = 0;
+      if (sendEmails && createdMetaList.length > 0) {
+        var remainingQuota = 100;
+        try {
+          if (typeof MailApp.getRemainingDailyQuota === 'function') {
+            remainingQuota = MailApp.getRemainingDailyQuota();
+          }
+        } catch (qErr) {
+          // Abaikan jika mock/environment tidak punya getRemainingDailyQuota
+        }
+        var appName = getAppSetting('app_name', CONFIG_DEFAULTS.DEFAULT_APP_NAME);
+        var baseUrl = getAllowedAppBaseUrl(payload.appOrigin);
+        var loginUrl = baseUrl ? baseUrl + '/login' : '';
+        for (var m = 0; m < createdMetaList.length && emailsSent < remainingQuota; m++) {
+          var item = createdMetaList[m];
+          try {
+            sendWelcomeAccountEmail({
+              to: item.email,
+              name: item.name,
+              appName: appName,
+              accessCode: item.code,
+              temporaryPassword: item.temporaryPassword,
+              expiresLabel: item.expiresLabel,
+              deviceLimitLabel: item.deviceLimitLabel,
+              loginUrl: loginUrl
+            });
+            item.emailSent = true;
+            emailsSent++;
+          } catch (mailErr) {
+            item.note = 'Akun dibuat (email gagal: ' + (mailErr.message || 'kuota habis') + ')';
+            break;
+          }
+        }
+      }
+
+      writeAuditLog(auth.user.id, 'bulk_users_registered_by_admin', null, {
+        created_count: createdCount,
+        skipped_count: skippedCount,
+        emails_sent: emailsSent
+      });
+
+      return jsonOk(
+        {
+          results: results,
+          summary: {
+            createdCount: createdCount,
+            skippedCount: skippedCount,
+            emailsSent: emailsSent
+          }
+        },
+        createdCount + ' pengguna berhasil didaftarkan' + (skippedCount > 0 ? ' (' + skippedCount + ' dilewati).' : '.')
+      );
+    });
+  } catch (err) {
+    return jsonError(err.code || 'ERROR', err.message || 'Gagal memproses pendaftaran massal.');
+  }
+}
+
+function handleAdminUpdateUserExpiry(payload) {
+  try {
+    var auth = requireAuthenticatedSession(payload.sessionToken, payload.deviceToken, ['admin']);
+    var userId = Number(payload.userId || 0);
+    if (userId < 1) return jsonError('VALIDATION_ERROR', 'ID pengguna tidak valid.');
+
+    var expiresAtStr = parseExpiryInputToWib(
+      payload.expiresAt !== undefined ? payload.expiresAt : payload.expiresDays
+    );
+
+    return withDbLock(function () {
+      var target = dbFindOne('users', function (u) {
+        return Number(u.id) === userId && String(u.role) === 'user';
+      });
+      if (!target) return jsonError('NOT_FOUND', 'Akun pengguna tidak ditemukan.');
+
+      dbUpdateRowByIndex('users', target._rowIndex, function (row) {
+        row.expires_at = expiresAtStr;
+        return row;
+      });
+      writeAuditLog(auth.user.id, 'user_expiry_updated_by_admin', userId, {
+        expires_at: expiresAtStr || null
+      });
+      return jsonOk(
+        { expiresAt: expiresAtStr },
+        expiresAtStr
+          ? 'Masa berlaku ' + target.email + ' diperbarui hingga ' + expiresAtStr + ' WIB.'
+          : 'Masa berlaku ' + target.email + ' diubah menjadi Tanpa Batas.'
+      );
+    });
+  } catch (err) {
+    return jsonError(err.code || 'ERROR', err.message || 'Gagal memperbarui masa berlaku akun.');
+  }
+}
+
+function handleAdminUpgradeDatabase(payload) {
+  try {
+    var auth = requireAuthenticatedSession(payload.sessionToken, payload.deviceToken, ['admin']);
+    var report = upgradeDatabaseSchema();
+    writeAuditLog(auth.user.id, 'database_schema_upgraded', null, {
+      schema_version: report.schemaVersion,
+      migrated_device_overrides: report.migratedDeviceOverrides
+    });
+    return jsonOk(report, 'Struktur kolom dan isi database Google Sheets berhasil diperbarui.');
+  } catch (err) {
+    return jsonError(err.code || 'ERROR', err.message || 'Gagal memperbarui struktur database.');
   }
 }
 

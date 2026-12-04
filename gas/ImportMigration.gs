@@ -70,16 +70,24 @@ function importDatabaseFromDriveJson(customFileName) {
 
     var numRows = matrix.length;
     var numCols = expectedHeaders.length;
+    var sourceHeaders = (matrix[0] || []).map(function (h) { return String(h || '').trim(); });
+    var sourceIndexByHeader = {};
+    for (var sh = 0; sh < sourceHeaders.length; sh++) {
+      if (sourceHeaders[sh]) sourceIndexByHeader[sourceHeaders[sh]] = sh;
+    }
+
     var fullRange = sheet.getRange(1, 1, numRows, numCols);
     // Wajib format Plain Text (@) sebelum setValues agar tanggal & hash $2y$10$ tetap utuh
     fullRange.setNumberFormat('@');
 
-    var normalized = [];
-    for (var r = 0; r < numRows; r++) {
+    var normalized = [expectedHeaders.slice()];
+    for (var r = 1; r < numRows; r++) {
       var row = matrix[r] || [];
       var outRow = [];
       for (var c = 0; c < numCols; c++) {
-        outRow.push(row[c] !== undefined && row[c] !== null ? String(row[c]) : '');
+        var headerName = expectedHeaders[c];
+        var srcIdx = sourceIndexByHeader[headerName] !== undefined ? sourceIndexByHeader[headerName] : c;
+        outRow.push(row[srcIdx] !== undefined && row[srcIdx] !== null ? String(row[srcIdx]) : '');
       }
       normalized.push(outRow);
     }
@@ -90,7 +98,7 @@ function importDatabaseFromDriveJson(customFileName) {
       sheet.getRange(start + 1, 1, slice.length, numCols).setValues(slice);
     }
 
-    sheet.getRange(1, 1, 1, numCols).setFontWeight('bold').setBackground('#fbece2');
+    sheet.getRange(1, 1, 1, numCols).setFontWeight('bold').setBackground('#dbeafe');
     sheet.setFrozenRows(1);
     importedSummary[sheetName] = Math.max(0, numRows - 1);
   }

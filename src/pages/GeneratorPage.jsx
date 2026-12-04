@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   History,
@@ -230,11 +230,14 @@ export default function GeneratorPage() {
   const { userAuth, logout } = useAuth();
   const { showToast } = useToast();
   const navigate = useNavigate();
+  const location = useLocation();
 
   const [wizardState, setWizardState] = useState(() => {
     try {
+      const preselect = location.state?.preselectMedia;
       const saved = sessionStorage.getItem(WIZARD_DRAFT_KEY);
-      return saved ? { ...DEFAULT_WIZARD_STATE, ...JSON.parse(saved) } : DEFAULT_WIZARD_STATE;
+      const base = saved ? { ...DEFAULT_WIZARD_STATE, ...JSON.parse(saved) } : DEFAULT_WIZARD_STATE;
+      return preselect ? { ...base, jenisMedia: preselect } : base;
     } catch {
       return DEFAULT_WIZARD_STATE;
     }
@@ -362,8 +365,8 @@ export default function GeneratorPage() {
   const user = userAuth.user;
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#FAF6F0] bg-warm-mesh">
-      <header className="sticky top-0 z-30 border-b border-[#EADFD2] bg-[#FAF6F0]/95 backdrop-blur-md">
+    <div className="min-h-screen flex flex-col bg-[#F6F9FD] bg-corporate-mesh">
+      <header className="sticky top-0 z-30 border-b border-[#E2E8F0] bg-white/95 backdrop-blur-md">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-wrap items-center justify-between gap-3">
           <button
             type="button"
@@ -374,29 +377,32 @@ export default function GeneratorPage() {
           </button>
 
           <nav className="hidden lg:flex items-center gap-6 text-xs font-extrabold">
+            <Link to="/" className="text-[#475569] hover:text-[#2563EB] transition-colors">
+              Beranda
+            </Link>
             <button
               type="button"
               onClick={() => goToStep(1)}
-              className={`transition-colors ${currentStep === 1 ? 'text-[#D96B27]' : 'text-[#35302D] hover:text-[#D96B27]'}`}
+              className={`transition-colors ${currentStep === 1 ? 'text-[#2563EB]' : 'text-[#475569] hover:text-[#2563EB]'}`}
             >
               Katalog Media
             </button>
             <button
               type="button"
               onClick={() => setHistoryModalOpen(true)}
-              className="text-[#35302D] hover:text-[#D96B27] transition-colors inline-flex items-center gap-1.5"
+              className="text-[#475569] hover:text-[#2563EB] transition-colors inline-flex items-center gap-1.5"
             >
               <span>Riwayat</span>
               {history.length > 0 ? <Badge tone="orange">{history.length}</Badge> : null}
             </button>
-            <Link to="/referral" className="text-[#35302D] hover:text-[#D96B27] transition-colors">
+            <Link to="/referral" className="text-[#475569] hover:text-[#2563EB] transition-colors">
               Referral
             </Link>
-            <Link to="/change-password" className="text-[#35302D] hover:text-[#D96B27] transition-colors">
+            <Link to="/change-password" className="text-[#475569] hover:text-[#2563EB] transition-colors">
               Kata Sandi
             </Link>
             {user?.role === 'admin' ? (
-              <Link to="/admin" className="text-[#4B8C84] hover:text-[#3C726B] transition-colors">
+              <Link to="/admin" className="text-[#0284C7] hover:text-[#0369A1] transition-colors">
                 Panel Admin
               </Link>
             ) : null}
@@ -411,7 +417,7 @@ export default function GeneratorPage() {
             >
               <span>Gemini AI</span>
               <span
-                className={`w-2 h-2 rounded-full ${hasAiKey ? 'bg-[#4B8C84]' : 'bg-[#C8B9A8]'}`}
+                className={`w-2 h-2 rounded-full ${hasAiKey ? 'bg-emerald-500' : 'bg-[#94A3B8]'}`}
                 title={hasAiKey ? 'Gemini API Key aktif' : 'API Key belum diatur'}
               />
             </Button>
@@ -434,7 +440,7 @@ export default function GeneratorPage() {
               </Link>
             ) : null}
 
-            <div className="hidden md:flex items-center gap-2 rounded-xl bg-white border border-[#EAE0D5] px-3 py-1.5 text-xs font-bold text-[#35302D]">
+            <div className="hidden md:flex items-center gap-2 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] px-3 py-1.5 text-xs font-bold text-[#1E293B]">
               <span className="max-w-[130px] truncate">{user?.name || user?.email}</span>
             </div>
 
@@ -450,7 +456,7 @@ export default function GeneratorPage() {
               icon={LogOut}
               onClick={async () => {
                 await logout('user');
-                navigate('/login', { replace: true });
+                navigate('/', { replace: true });
               }}
             >
               Keluar

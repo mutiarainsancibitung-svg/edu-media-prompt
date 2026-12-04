@@ -46,7 +46,7 @@ export default function ChangePasswordPage() {
       });
       await refreshPortal('user');
       showToast('Kata sandi berhasil diperbarui.');
-      navigate('/', { replace: true });
+      navigate('/generator', { replace: true });
     } catch (err) {
       setError(err.message || 'Gagal memperbarui kata sandi.');
     } finally {
@@ -105,10 +105,10 @@ export default function ChangePasswordPage() {
           </Button>
         </form>
 
-        <div className="pt-3 border-t border-[#EFE4D8] flex items-center justify-center gap-4">
+        <div className="pt-3 border-t border-[#E2E8F0] flex items-center justify-center gap-4">
           {!userAuth.user.mustChangePassword ? (
-            <Button variant="ghost" size="sm" onClick={() => navigate('/')}>
-              Kembali ke Aplikasi
+            <Button variant="ghost" size="sm" onClick={() => navigate('/generator')}>
+              Kembali ke Generator
             </Button>
           ) : null}
           <Button variant="ghost" size="sm" icon={LogOut} onClick={() => logout('user')}>

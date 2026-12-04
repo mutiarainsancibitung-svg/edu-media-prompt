@@ -83,6 +83,14 @@ function doPost(e) {
         return handleAdminUpdateSettings(payload);
       case 'admin_update_device_policy':
         return handleAdminUpdateDevicePolicy(payload);
+      case 'admin_create_user_manual':
+        return handleAdminCreateUserManual(payload);
+      case 'admin_bulk_register_users':
+        return handleAdminBulkRegisterUsers(payload);
+      case 'admin_update_user_expiry':
+        return handleAdminUpdateUserExpiry(payload);
+      case 'admin_upgrade_database':
+        return handleAdminUpgradeDatabase(payload);
 
       default:
         return jsonError('UNKNOWN_ACTION', 'Aksi "' + action + '" tidak dikenali oleh server.');

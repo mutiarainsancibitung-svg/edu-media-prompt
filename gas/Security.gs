@@ -216,11 +216,15 @@ function pbkdf2Sha256(password, saltHex, iterations) {
   return bytesToHex(t);
 }
 
-function hashPassword(password) {
+function hashPassword(password, customIterations) {
   var salt = randomHex(16);
-  var iterations = 8000;
+  var iterations = customIterations && Number(customIterations) >= 1000 ? Number(customIterations) : 8000;
   var derived = pbkdf2Sha256(password, salt, iterations);
   return '$pbkdf2-sha256$' + iterations + '$' + salt + '$' + derived;
+}
+
+function generateTemporaryPassword() {
+  return 'Edu-' + randomCodeChars(4) + '-' + randomCodeChars(4);
 }
 
 function verifyPassword(password, storedHash) {

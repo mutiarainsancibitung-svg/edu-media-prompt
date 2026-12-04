@@ -65,20 +65,20 @@ export default function Stage4LKPD({ state, updateState }) {
                 onClick={() => updateState({ lkpdMode: mode.id })}
                 className={`rounded-2xl border p-4 text-left transition-all flex items-start gap-3 ${
                   active
-                    ? 'bg-[#FBECE2] border-[#D96B27] ring-2 ring-[#D96B27]/20'
-                    : 'bg-white border-[#EAE0D5] hover:border-[#D96B27]/60'
+                    ? 'bg-[#EFF6FF] border-[#2563EB] ring-2 ring-[#2563EB]/20'
+                    : 'bg-white border-[#E2E8F0] hover:border-[#2563EB]/60'
                 }`}
               >
                 <div
                   className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
-                    active ? 'bg-[#D96B27] text-white' : 'bg-[#FAF6F0] text-[#6C6259] border border-[#EAE0D5]'
+                    active ? 'bg-[#2563EB] text-white' : 'bg-[#F8FAFC] text-[#475569] border border-[#E2E8F0]'
                   }`}
                 >
                   <Icon className="w-5 h-5" />
                 </div>
                 <div>
-                  <div className="text-sm font-extrabold text-[#221F1D]">{mode.title}</div>
-                  <div className="text-xs text-[#6C6259] leading-relaxed mt-0.5">{mode.desc}</div>
+                  <div className="text-sm font-extrabold text-[#0F172A]">{mode.title}</div>
+                  <div className="text-xs text-[#475569] leading-relaxed mt-0.5">{mode.desc}</div>
                 </div>
               </button>
             );
@@ -169,9 +169,9 @@ export default function Stage4LKPD({ state, updateState }) {
         <option value="Kolaboratif kelompok heterogen">Kolaboratif kelompok heterogen</option>
       </SelectField>
 
-      <div className="rounded-2xl border border-[#EAE0D5] p-4 space-y-4 bg-[#FAF6F0]">
-        <div className="flex items-center gap-2 text-xs font-extrabold text-[#221F1D]">
-          <ClipboardCheck className="w-4 h-4 text-[#D96B27]" />
+      <div className="rounded-2xl border border-[#E2E8F0] p-4 space-y-4 bg-[#F8FAFC]">
+        <div className="flex items-center gap-2 text-xs font-extrabold text-[#0F172A]">
+          <ClipboardCheck className="w-4 h-4 text-[#2563EB]" />
           Jenis Soal &amp; Struktur Komponen LKPD
         </div>
 
@@ -195,7 +195,7 @@ export default function Stage4LKPD({ state, updateState }) {
       {!isDigital ? (
         <div className="rounded-2xl border border-[#C9E0DD] bg-[#EEF5F4]/65 p-4 space-y-4">
           <div className="flex items-center gap-2 text-xs font-extrabold text-[#284D48]">
-            <Layers className="w-4 h-4 text-[#4B8C84]" />
+            <Layers className="w-4 h-4 text-[#0284C7]" />
             Pengaturan Tata Letak Cetak &amp; Kop Identitas
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">

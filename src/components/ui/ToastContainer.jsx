@@ -4,9 +4,9 @@ import { AlertCircle, CheckCircle2, Info, X } from 'lucide-react';
 import { useToast } from '../../context/ToastContext';
 
 const ICONS = {
-  success: { Icon: CheckCircle2, color: 'text-[#67C2B7]' },
+  success: { Icon: CheckCircle2, color: 'text-emerald-400' },
   error: { Icon: AlertCircle, color: 'text-rose-400' },
-  info: { Icon: Info, color: 'text-[#F4B73F]' },
+  info: { Icon: Info, color: 'text-sky-400' },
 };
 
 export default function ToastContainer() {
@@ -25,14 +25,14 @@ export default function ToastContainer() {
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: 12, scale: 0.96 }}
               transition={{ duration: 0.2 }}
-              className="pointer-events-auto bg-[#221F1D] text-[#FAF6F0] px-4 py-3 rounded-2xl shadow-xl border border-[#3C3531] flex items-center gap-3 text-sm font-semibold"
+              className="pointer-events-auto bg-[#0F172A] text-white px-4 py-3 rounded-2xl shadow-xl border border-[#1E293B] flex items-center gap-3 text-sm font-semibold"
             >
               <Icon className={`w-5 h-5 shrink-0 ${cfg.color}`} />
               <span className="flex-1 leading-snug">{toast.message}</span>
               <button
                 type="button"
                 onClick={() => removeToast(toast.id)}
-                className="text-[#A59A8F] hover:text-white p-1 rounded-lg"
+                className="text-slate-400 hover:text-white p-1 rounded-lg"
                 aria-label="Tutup notifikasi"
               >
                 <X className="w-4 h-4" />

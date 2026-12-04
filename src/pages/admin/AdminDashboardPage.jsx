@@ -15,7 +15,6 @@ import {
   Download,
   HardDriveUpload,
   KeyRound,
-  Ban,
   Trash2,
   Eye,
   CalendarClock,
@@ -28,13 +27,24 @@ import {
   MonitorSmartphone,
   CheckCircle2,
   Unlink,
+  Ban,
+  UserPlus,
+  FileSpreadsheet,
+  UploadCloud,
+  Database,
+  Wand2,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useBranding } from '../../context/BrandingContext';
 import { useToast } from '../../context/ToastContext';
 import { callBackend } from '../../services/apiClient';
-import { downloadActivationCodesXlsx } from '../../utils/xlsxBuilder';
-import { TeamCollabArtwork } from '../../components/illustrations/WarmEditorialArtwork';
+import {
+  downloadActivationCodesXlsx,
+  downloadBulkRegisterResultXlsx,
+  downloadBulkUserTemplateXlsx,
+  parseBulkUserXlsxFile,
+} from '../../utils/xlsxBuilder';
+import { TeamCorporateSummaryPanel } from '../../components/illustrations/CorporateOrnaments';
 import BrandMark from '../../components/ui/BrandMark';
 import StatCard from '../../components/ui/StatCard';
 import Card from '../../components/ui/Card';
@@ -46,23 +56,31 @@ import Modal from '../../components/ui/Modal';
 import ConfirmModal from '../../components/ui/ConfirmModal';
 import { InputField, SelectField, TextareaField } from '../../components/ui/FormFields';
 
-const DASH_CACHE_KEY = 'edu_prompt_admin_dash_cache_v1';
+const DASH_CACHE_KEY = 'edu_prompt_admin_dash_cache_v2';
 
 const DEVICE_LIMIT_CHOICES = [
-  { value: 1, title: '1 Perangkat', desc: 'Ketat (Mode Lama)' },
+  { value: 1, title: '1 Perangkat', desc: 'Ketat (Single Device)' },
   { value: 2, title: '2 Perangkat', desc: 'Laptop + HP / Tablet' },
   { value: 3, title: '3 Perangkat', desc: 'Fleksibel (3 Device)' },
   { value: 5, title: '5 Perangkat', desc: 'Multi-Perangkat' },
-  { value: 0, title: 'Tanpa Batas', desc: 'Bebas Login Banyak Device' },
+  { value: 0, title: 'Tanpa Batas', desc: 'Bebas Banyak Device' },
 ];
 
 const EMPTY_DASHBOARD = {
+  schemaStatus: { needsUpgrade: false, outdatedCount: 0, missingBySheet: {} },
   devicePolicy: { maxDevicesPerUser: 1, options: [1, 2, 3, 5, 0] },
   stats: { totalUsers: 0, activeUsers: 0, availableCodes: 0, activeDevices: 0, totalReferrals: 0 },
   users: [],
   codes: [],
   logs: [],
 };
+
+function generatePreviewActivationCode() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const pick = (n) =>
+    Array.from({ length: n }, () => chars.charAt(Math.floor(Math.random() * chars.length))).join('');
+  return `MIM-${pick(4)}-${pick(4)}`;
+}
 
 function formatDeviceLimitLabel(limit) {
   const num = Number(limit);
@@ -106,15 +124,52 @@ export default function AdminDashboardPage() {
   const [dashboard, setDashboard] = useState(() => initialCached || EMPTY_DASHBOARD);
   const [loading, setLoading] = useState(() => !initialCached);
   const [refreshing, setRefreshing] = useState(false);
+
+  // Kebijakan Device Global
   const [selectedDeviceLimit, setSelectedDeviceLimit] = useState(() =>
     Number(initialCached?.devicePolicy?.maxDevicesPerUser ?? 1)
   );
   const [savingDevicePolicy, setSavingDevicePolicy] = useState(false);
-  const [deviceModal, setDeviceModal] = useState({ open: false, userId: null, customLimit: 'global' });
+
+  // Update Struktur Database
+  const [upgradingDb, setUpgradingDb] = useState(false);
+  const [dbUpgradeResult, setDbUpgradeResult] = useState(null);
+
+  // Pendaftaran User Manual (5 Bidang)
+  const [manualForm, setManualForm] = useState({
+    name: '',
+    email: '',
+    accessCode: generatePreviewActivationCode(),
+    expiryPreset: '30',
+    customExpiryDate: '',
+    maxDevices: 'global',
+    sendEmail: true,
+  });
+  const [creatingManualUser, setCreatingManualUser] = useState(false);
+  const [manualCreatedResult, setManualCreatedResult] = useState(null);
+
+  // Pendaftaran Massal via Excel Ber-Trigger
+  const [excelRows, setExcelRows] = useState([]);
+  const [excelFileName, setExcelFileName] = useState('');
+  const [excelSendEmails, setExcelSendEmails] = useState(false);
+  const [parsingExcel, setParsingExcel] = useState(false);
+  const [processingExcelBulk, setProcessingExcelBulk] = useState(false);
+  const [bulkUserResult, setBulkUserResult] = useState(null);
+
+  // Modal Kelola Device & Masa Berlaku User
+  const [deviceModal, setDeviceModal] = useState({
+    open: false,
+    userId: null,
+    customLimit: 'global',
+    expiryValue: '',
+  });
   const [savingUserDeviceLimit, setSavingUserDeviceLimit] = useState(false);
+  const [savingUserExpiry, setSavingUserExpiry] = useState(false);
   const [resettingDeviceId, setResettingDeviceId] = useState(null);
+
   const [activeTab, setActiveTab] = useState('users');
 
+  // Kode Aktivasi Undangan (lama tetap tersedia)
   const [singleEmail, setSingleEmail] = useState('');
   const [singleDays, setSingleDays] = useState('0');
   const [creatingSingle, setCreatingSingle] = useState(false);
@@ -125,6 +180,7 @@ export default function AdminDashboardPage() {
   const [creatingBulk, setCreatingBulk] = useState(false);
   const [bulkResult, setBulkResult] = useState(null);
 
+  // Pencarian & Filter
   const [userSearch, setUserSearch] = useState('');
   const [userStatusFilter, setUserStatusFilter] = useState('all');
   const [codeSearch, setCodeSearch] = useState('');
@@ -157,6 +213,7 @@ export default function AdminDashboardPage() {
         });
         if (res.data) {
           const nextData = {
+            schemaStatus: res.data.schemaStatus || EMPTY_DASHBOARD.schemaStatus,
             devicePolicy: res.data.devicePolicy || { maxDevicesPerUser: 1, options: [1, 2, 3, 5, 0] },
             stats: res.data.stats || EMPTY_DASHBOARD.stats,
             users: res.data.users || [],
@@ -186,6 +243,29 @@ export default function AdminDashboardPage() {
     return dashboard.users.find((u) => Number(u.id) === Number(deviceModal.userId)) || null;
   }, [dashboard.users, deviceModal.open, deviceModal.userId]);
 
+  const copyText = async (text, label = 'Teks') => {
+    try {
+      await navigator.clipboard.writeText(text);
+      showToast(`${label} berhasil disalin.`);
+    } catch {
+      showToast(`Gagal menyalin ${label.toLowerCase()}.`, 'error');
+    }
+  };
+
+  const handleUpgradeDatabase = async () => {
+    setUpgradingDb(true);
+    try {
+      const res = await callBackend('admin_upgrade_database', getCredentials('admin'));
+      setDbUpgradeResult(res.data);
+      showToast(res.message || 'Struktur database berhasil diperbarui.');
+      await loadDashboard({ forceRefresh: true });
+    } catch (err) {
+      showToast(err.message || 'Gagal memperbarui struktur database.', 'error');
+    } finally {
+      setUpgradingDb(false);
+    }
+  };
+
   const handleSaveGlobalDevicePolicy = async () => {
     setSavingDevicePolicy(true);
     try {
@@ -202,6 +282,97 @@ export default function AdminDashboardPage() {
     }
   };
 
+  const handleManualUserSubmit = async (e) => {
+    e.preventDefault();
+    if (manualForm.expiryPreset === 'custom' && !manualForm.customExpiryDate) {
+      showToast('Pilih tanggal berakhir jika memilih Masa Berlaku Kustom.', 'error');
+      return;
+    }
+    setCreatingManualUser(true);
+    try {
+      const payload = {
+        ...getCredentials('admin'),
+        name: manualForm.name.trim(),
+        email: manualForm.email.trim(),
+        accessCode: manualForm.accessCode.trim() || 'AUTO',
+        expiresDays: manualForm.expiryPreset === 'custom' ? undefined : Number(manualForm.expiryPreset),
+        expiresAt: manualForm.expiryPreset === 'custom' ? manualForm.customExpiryDate : undefined,
+        maxDevices:
+          manualForm.maxDevices === 'global' ? 'global' : Number(manualForm.maxDevices),
+        sendEmail: manualForm.sendEmail,
+        appOrigin: window.location.origin,
+      };
+      const res = await callBackend('admin_create_user_manual', payload);
+      setManualCreatedResult(res.data);
+      setManualForm((prev) => ({
+        ...prev,
+        name: '',
+        email: '',
+        accessCode: generatePreviewActivationCode(),
+      }));
+      showToast(res.message || 'Pengguna berhasil didaftarkan.');
+      await loadDashboard();
+    } catch (err) {
+      showToast(err.message || 'Gagal mendaftarkan pengguna.', 'error');
+    } finally {
+      setCreatingManualUser(false);
+    }
+  };
+
+  const handleExcelFileUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setParsingExcel(true);
+    try {
+      const buf = await file.arrayBuffer();
+      const rows = await parseBulkUserXlsxFile(buf);
+      if (!rows.length) {
+        showToast('Tidak ada baris data pengguna yang ditemukan dalam Excel.', 'error');
+        setExcelRows([]);
+        setExcelFileName('');
+      } else {
+        setExcelRows(rows);
+        setExcelFileName(file.name);
+        setBulkUserResult(null);
+        showToast(`${rows.length} baris pengguna siap diproses dari ${file.name}.`);
+      }
+    } catch (err) {
+      showToast(err.message || 'Gagal membaca file Excel .xlsx.', 'error');
+    } finally {
+      setParsingExcel(false);
+      e.target.value = '';
+    }
+  };
+
+  const handleProcessBulkExcelUsers = async () => {
+    if (!excelRows.length) return;
+    setProcessingExcelBulk(true);
+    try {
+      const res = await callBackend('admin_bulk_register_users', {
+        ...getCredentials('admin'),
+        entries: excelRows.map((r) => ({
+          name: r.name,
+          email: r.email,
+          accessCode: r.accessCode,
+          expiresDays: r.expiresDays,
+          expiresAt: r.expiresAt,
+          maxDevices: r.maxDevices,
+        })),
+        sendEmails: excelSendEmails,
+        appOrigin: window.location.origin,
+      });
+      setBulkUserResult(res.data);
+      setExcelRows([]);
+      setExcelFileName('');
+      showToast(res.message || 'Pendaftaran massal selesai.');
+      await loadDashboard();
+    } catch (err) {
+      showToast(err.message || 'Gagal memproses pendaftaran massal.', 'error');
+    } finally {
+      setProcessingExcelBulk(false);
+    }
+  };
+
   const openDeviceModal = (user) => {
     setDeviceModal({
       open: true,
@@ -210,6 +381,7 @@ export default function AdminDashboardPage() {
         user.customDeviceLimit !== null && user.customDeviceLimit !== undefined
           ? String(user.customDeviceLimit)
           : 'global',
+      expiryValue: toDatetimeLocalValue(user.expiresAt),
     });
   };
 
@@ -232,6 +404,28 @@ export default function AdminDashboardPage() {
     }
   };
 
+  const handleSaveUserExpiry = async (customExpiryOverride) => {
+    if (!activeDeviceModalUser) return;
+    setSavingUserExpiry(true);
+    try {
+      const val = customExpiryOverride !== undefined ? customExpiryOverride : deviceModal.expiryValue;
+      const res = await callBackend('admin_update_user_expiry', {
+        ...getCredentials('admin'),
+        userId: activeDeviceModalUser.id,
+        expiresAt: val,
+      });
+      if (customExpiryOverride === '') {
+        setDeviceModal((prev) => ({ ...prev, expiryValue: '' }));
+      }
+      showToast(res.message || 'Masa berlaku akun diperbarui.');
+      await loadDashboard();
+    } catch (err) {
+      showToast(err.message || 'Gagal memperbarui masa berlaku akun.', 'error');
+    } finally {
+      setSavingUserExpiry(false);
+    }
+  };
+
   const handleResetSingleDevice = async (userId, deviceId) => {
     setResettingDeviceId(deviceId);
     try {
@@ -246,15 +440,6 @@ export default function AdminDashboardPage() {
       showToast(err.message || 'Gagal melepas perangkat.', 'error');
     } finally {
       setResettingDeviceId(null);
-    }
-  };
-
-  const copyText = async (text, label = 'Teks') => {
-    try {
-      await navigator.clipboard.writeText(text);
-      showToast(`${label} berhasil disalin.`);
-    } catch {
-      showToast(`Gagal menyalin ${label.toLowerCase()}.`, 'error');
     }
   };
 
@@ -369,7 +554,9 @@ export default function AdminDashboardPage() {
   const filteredUsers = useMemo(() => {
     const q = userSearch.trim().toLowerCase();
     return dashboard.users.filter((u) => {
-      if (userStatusFilter !== 'all' && u.status !== userStatusFilter) return false;
+      if (userStatusFilter === 'active' && (u.status !== 'active' || u.isExpired)) return false;
+      if (userStatusFilter === 'suspended' && u.status !== 'suspended') return false;
+      if (userStatusFilter === 'expired' && !u.isExpired) return false;
       if (!q) return true;
       return (
         String(u.name || '').toLowerCase().includes(q) ||
@@ -387,6 +574,7 @@ export default function AdminDashboardPage() {
       if (!q) return true;
       return (
         String(c.assignedEmail || '').toLowerCase().includes(q) ||
+        String(c.assignedName || '').toLowerCase().includes(q) ||
         String(c.usedByEmail || '').toLowerCase().includes(q) ||
         String(c.usedByName || '').toLowerCase().includes(q)
       );
@@ -394,8 +582,8 @@ export default function AdminDashboardPage() {
   }, [dashboard.codes, codeSearch, codeStatusFilter]);
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#FAF6F0] bg-warm-mesh">
-      <header className="sticky top-0 z-30 border-b border-[#EADFD2] bg-[#FAF6F0]/95 backdrop-blur-md">
+    <div className="min-h-screen flex flex-col bg-[#F6F9FD] bg-corporate-mesh">
+      <header className="sticky top-0 z-30 border-b border-[#E2E8F0] bg-white/95 backdrop-blur-md">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <Link to="/admin" className="focus:outline-none">
@@ -408,17 +596,20 @@ export default function AdminDashboardPage() {
           </div>
 
           <nav className="hidden md:flex items-center gap-6 text-xs font-extrabold">
-            <span className="text-[#D96B27]">Dashboard</span>
-            <Link to="/admin/settings" className="text-[#35302D] hover:text-[#D96B27] transition-colors">
+            <span className="text-[#2563EB]">Dashboard</span>
+            <Link to="/admin/settings" className="text-[#475569] hover:text-[#2563EB] transition-colors">
               Branding &amp; Logo
             </Link>
-            <Link to="/" className="text-[#35302D] hover:text-[#D96B27] transition-colors">
-              Buka Generator
+            <Link to="/" className="text-[#475569] hover:text-[#2563EB] transition-colors">
+              Beranda Depan
+            </Link>
+            <Link to="/generator" className="text-[#475569] hover:text-[#2563EB] transition-colors">
+              Generator
             </Link>
           </nav>
 
           <div className="flex flex-wrap items-center gap-2">
-            <span className="hidden lg:inline-block rounded-xl bg-white border border-[#EAE0D5] px-3 py-1.5 text-xs font-bold text-[#35302D]">
+            <span className="hidden lg:inline-block rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] px-3 py-1.5 text-xs font-bold text-[#1E293B]">
               {adminAuth.user?.email}
             </span>
             <Link to="/admin/settings" className="md:hidden">
@@ -428,7 +619,7 @@ export default function AdminDashboardPage() {
             </Link>
             <Link to="/" className="md:hidden">
               <Button size="xs" variant="light">
-                Generator
+                Beranda
               </Button>
             </Link>
             <Button
@@ -456,31 +647,65 @@ export default function AdminDashboardPage() {
       </header>
 
       <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-10">
-        {/* SECTION 1: EDITORIAL ADMIN OVERVIEW + TEAM ARTWORK */}
+        {/* NOTICE UPDATE STRUKTUR DATABASE JIKA ADA KOLOM BARU */}
+        {dashboard.schemaStatus?.needsUpgrade ? (
+          <NoticeBanner type="warning" title="Pembaruan Struktur Kolom Google Sheets Tersedia">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mt-1">
+              <p className="text-xs">
+                Terdeteksi {dashboard.schemaStatus.outdatedCount} sheet yang perlu disesuaikan kolom barunya (
+                <code>users.max_devices</code>, <code>users.expires_at</code>, <code>access_codes</code>) tanpa menghapus data lama.
+              </p>
+              <Button
+                size="xs"
+                variant="primary"
+                icon={Database}
+                loading={upgradingDb}
+                onClick={handleUpgradeDatabase}
+                className="shrink-0"
+              >
+                Update Struktur Database Sekarang
+              </Button>
+            </div>
+          </NoticeBanner>
+        ) : null}
+
+        {dbUpgradeResult ? (
+          <NoticeBanner type="success" title="Update Struktur & Kolom Database Berhasil">
+            <p className="text-xs">
+              Versi Skema <strong>{dbUpgradeResult.schemaVersion}</strong> telah diterapkan ke Google Sheets. Override device yang dimigrasikan:{' '}
+              <strong>{dbUpgradeResult.migratedDeviceOverrides || 0}</strong> akun.
+            </p>
+          </NoticeBanner>
+        ) : null}
+
+        {/* SECTION 1: CORPORATE ADMIN OVERVIEW + ORNAMENT PANEL */}
         <section className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
           <div className="lg:col-span-7 space-y-5">
-            <div className="inline-flex items-center gap-1.5 rounded-full bg-[#FBECE2] border border-[#F0CEB9] px-3 py-1 text-xs font-extrabold text-[#9A4716]">
-              <ShieldCheck className="w-3.5 h-3.5 text-[#D96B27]" />
+            <div className="inline-flex items-center gap-1.5 rounded-full bg-[#EFF6FF] border border-[#BFDBFE] px-3 py-1 text-xs font-extrabold text-[#1D4ED8]">
+              <ShieldCheck className="w-3.5 h-3.5 text-[#2563EB]" />
               Manajemen Terpadu Google Sheets &amp; Drive
             </div>
-            <h1 className="text-3xl sm:text-4xl font-black text-[#221F1D] tracking-tight leading-[1.14]">
-              Kendali penuh <span className="text-[#D96B27]">akses &amp; pengguna</span>
+            <h1 className="text-3xl sm:text-4xl font-black text-[#0F172A] tracking-tight leading-[1.14]">
+              Kendali penuh <span className="text-[#2563EB]">akses, perangkat &amp; pengguna</span>
             </h1>
-            <p className="text-sm text-[#6C6259] max-w-xl leading-relaxed">
-              Pantau pengguna aktif, terbitkan kode aktivasi tunggal maupun massal, reset password lewat email otomatis, dan ekspor cadangan ke Excel maupun Google Drive.
+            <p className="text-sm text-[#475569] max-w-xl leading-relaxed">
+              Daftarkan akun secara manual maupun massal via Excel ber-trigger dropdown, atur masa berlaku &amp; kebijakan multi-device, serta sinkronkan pembaruan kolom database secara aman.
             </p>
             <div className="flex flex-wrap items-center gap-3">
-              <Button variant="primary" icon={Download} loading={exporting} onClick={handleExportXlsx}>
+              <Button variant="primary" icon={Database} loading={upgradingDb} onClick={handleUpgradeDatabase}>
+                <span>Update Database Sheets</span>
+              </Button>
+              <Button variant="outline" icon={Download} loading={exporting} onClick={handleExportXlsx}>
                 <span>Unduh Excel (.xlsx)</span>
               </Button>
-              <Button variant="outline" icon={HardDriveUpload} loading={backingUp} onClick={handleBackupDrive}>
-                <span>Backup Google Drive</span>
+              <Button variant="light" icon={HardDriveUpload} loading={backingUp} onClick={handleBackupDrive}>
+                <span>Backup Drive</span>
               </Button>
             </div>
           </div>
 
           <div className="lg:col-span-5">
-            <TeamCollabArtwork className="max-w-md mx-auto" />
+            <TeamCorporateSummaryPanel className="max-w-md mx-auto" />
           </div>
         </section>
 
@@ -490,23 +715,23 @@ export default function AdminDashboardPage() {
           <StatCard label="Pengguna Aktif" value={dashboard.stats.activeUsers} icon={UserCheck} accent="emerald" delay={0.04} />
           <StatCard label="Kode Tersedia" value={dashboard.stats.availableCodes} icon={Ticket} accent="sky" delay={0.08} />
           <StatCard label="Perangkat Aktif" value={dashboard.stats.activeDevices} icon={Smartphone} accent="amber" delay={0.12} />
-          <StatCard label="Total Referral" value={dashboard.stats.totalReferrals} icon={Share2} accent="orange" delay={0.16} />
+          <StatCard label="Total Referral" value={dashboard.stats.totalReferrals} icon={Share2} accent="violet" delay={0.16} />
         </section>
 
-        {/* PENGATURAN PERANGKAT (MULTI-DEVICE) */}
+        {/* PENGATURAN PERANGKAT (MULTI-DEVICE GLOBAL) */}
         <section>
-          <Card animate delay={0.06} className="p-5 sm:p-6 space-y-5">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#EFE4D8] pb-4">
+          <Card animate delay={0.05} className="p-5 sm:p-6 space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#E2E8F0] pb-4">
               <div className="flex items-start sm:items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-[#FBECE2] border border-[#F0CEB9] text-[#D96B27] flex items-center justify-center shrink-0">
+                <div className="w-10 h-10 rounded-xl bg-[#EFF6FF] border border-[#BFDBFE] text-[#2563EB] flex items-center justify-center shrink-0">
                   <MonitorSmartphone className="w-5 h-5" />
                 </div>
                 <div>
-                  <h2 className="text-base sm:text-lg font-black text-[#221F1D]">
-                    Pengaturan Batas Perangkat (Device Policy)
+                  <h2 className="text-base sm:text-lg font-black text-[#0F172A]">
+                    Pengaturan Batas Perangkat Global (Device Policy)
                   </h2>
-                  <p className="text-xs text-[#6C6259]">
-                    Pilih berapa perangkat/browser berbeda yang dapat dipakai setiap akun pengguna secara bersamaan.
+                  <p className="text-xs text-[#64748B]">
+                    Atur jumlah perangkat/browser maksimal yang dapat digunakan akun secara bersamaan secara default.
                   </p>
                 </div>
               </div>
@@ -525,23 +750,23 @@ export default function AdminDashboardPage() {
                     onClick={() => setSelectedDeviceLimit(opt.value)}
                     className={`text-left rounded-2xl border p-3.5 transition-all relative ${
                       isSelected
-                        ? 'border-[#D96B27] bg-[#FDF3EC] shadow-xs ring-2 ring-[#D96B27]/20'
-                        : 'border-[#EAE0D5] bg-[#FAF6F0]/60 hover:bg-white hover:border-[#D7C6B3]'
+                        ? 'border-[#2563EB] bg-[#EFF6FF] shadow-xs ring-2 ring-[#2563EB]/20'
+                        : 'border-[#E2E8F0] bg-[#F8FAFC] hover:bg-white hover:border-[#93C5FD]'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-1.5">
-                      <span className="text-sm font-black text-[#221F1D]">{opt.title}</span>
-                      {isSelected ? <CheckCircle2 className="w-4 h-4 text-[#D96B27] shrink-0" /> : null}
+                      <span className="text-sm font-black text-[#0F172A]">{opt.title}</span>
+                      {isSelected ? <CheckCircle2 className="w-4 h-4 text-[#2563EB] shrink-0" /> : null}
                     </div>
-                    <div className="text-[11px] text-[#6C6259] mt-1 leading-snug">{opt.desc}</div>
+                    <div className="text-[11px] text-[#64748B] mt-1 leading-snug">{opt.desc}</div>
                   </button>
                 );
               })}
             </div>
 
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
-              <p className="text-[11px] text-[#6C6259]">
-                Perubahan berlaku langsung untuk login baru. Anda juga bisa memberi batas khusus per akun di tabel Pengguna.
+              <p className="text-[11px] text-[#64748B]">
+                Akun yang diberi batas device khusus (via Pendaftaran Manual, Excel, atau tombol Kelola Device) tetap mengikuti kuota masing-masing.
               </p>
               <Button
                 type="button"
@@ -558,27 +783,341 @@ export default function AdminDashboardPage() {
           </Card>
         </section>
 
-        {/* SECTION 2: SOFT PEACH BAND — PENERBITAN KODE AKTIVASI */}
-        <section className="rounded-2xl bg-peach-band border border-[#F0D6C5] p-6 sm:p-8 space-y-6 shadow-soft">
-          <div className="text-center max-w-xl mx-auto space-y-1.5">
-            <h2 className="text-2xl font-black text-[#221F1D] tracking-tight">
-              Penerbitan <span className="text-[#D96B27]">Kode Aktivasi</span>
+        {/* SECTION 2: CORPORATE BLUE BAND — PENDAFTARAN USER MANUAL & MASSAL EXCEL BER-TRIGGER */}
+        <section className="rounded-2xl bg-corporate-band border border-[#BFDBFE] p-6 sm:p-8 space-y-6 shadow-soft">
+          <div className="text-center max-w-2xl mx-auto space-y-1.5">
+            <h2 className="text-2xl font-black text-[#0F172A] tracking-tight">
+              Pendaftaran Pengguna <span className="text-[#2563EB]">Manual &amp; Massal Excel</span>
             </h2>
-            <p className="text-xs sm:text-sm text-[#6C6259]">
-              Buat undangan akun baru secara individu atau sekaligus hingga 200 peserta.
+            <p className="text-xs sm:text-sm text-[#475569]">
+              Daftarkan akun baru langsung dengan pengaturan kode, masa berlaku, dan batas device, atau unggah template Excel ber-trigger dropdown.
             </p>
-            <div className="w-10 h-0.5 bg-[#D96B27] mx-auto rounded-full pt-0.5" />
+            <div className="w-10 h-0.5 bg-[#2563EB] mx-auto rounded-full pt-0.5" />
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+            {/* KARTU KIRI: PENDAFTARAN USER MANUAL (5 BIDANG) */}
             <Card animate className="p-5 sm:p-6 space-y-4">
-              <div className="flex items-center gap-3 border-b border-[#EFE4D8] pb-3.5">
-                <div className="w-10 h-10 rounded-xl bg-[#D96B27] text-white flex items-center justify-center shrink-0">
+              <div className="flex items-center gap-3 border-b border-[#E2E8F0] pb-3.5">
+                <div className="w-10 h-10 rounded-xl bg-[#2563EB] text-white flex items-center justify-center shrink-0">
+                  <UserPlus className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-extrabold text-[#0F172A]">Pendaftaran User Manual</h3>
+                  <p className="text-xs text-[#64748B]">Akun langsung aktif beserta kode &amp; sandi sementara.</p>
+                </div>
+              </div>
+
+              <form onSubmit={handleManualUserSubmit} className="space-y-3.5">
+                <InputField
+                  label="1. Nama Lengkap"
+                  required
+                  requiredMark
+                  maxLength={120}
+                  value={manualForm.name}
+                  onChange={(e) => setManualForm((p) => ({ ...p, name: e.target.value }))}
+                  placeholder="Contoh: Ahmad Fauzi, M.Pd."
+                />
+
+                <InputField
+                  label="2. Email"
+                  type="email"
+                  required
+                  requiredMark
+                  maxLength={190}
+                  value={manualForm.email}
+                  onChange={(e) => setManualForm((p) => ({ ...p, email: e.target.value }))}
+                  placeholder="nama@sekolah.sch.id"
+                />
+
+                <div className="space-y-1.5">
+                  <span className="block text-xs font-bold text-[#334155]">3. Generate Kode</span>
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      maxLength={64}
+                      value={manualForm.accessCode}
+                      onChange={(e) => setManualForm((p) => ({ ...p, accessCode: e.target.value.toUpperCase() }))}
+                      placeholder="AUTO atau MIM-XXXX-XXXX"
+                      className="flex-1 rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] focus:bg-white px-3.5 py-2.5 text-sm font-mono font-bold text-[#0F172A] outline-none focus:border-[#2563EB] focus:ring-4 focus:ring-[#2563EB]/15"
+                    />
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="soft"
+                      icon={Wand2}
+                      onClick={() =>
+                        setManualForm((p) => ({ ...p, accessCode: generatePreviewActivationCode() }))
+                      }
+                    >
+                      Generate
+                    </Button>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  <SelectField
+                    label="4. Masa Berlaku"
+                    value={manualForm.expiryPreset}
+                    onChange={(e) => setManualForm((p) => ({ ...p, expiryPreset: e.target.value }))}
+                  >
+                    <option value="0">Tanpa Batas Waktu</option>
+                    <option value="7">7 Hari</option>
+                    <option value="14">14 Hari</option>
+                    <option value="30">30 Hari</option>
+                    <option value="90">90 Hari (3 Bulan)</option>
+                    <option value="180">180 Hari (6 Bulan)</option>
+                    <option value="365">365 Hari (1 Tahun)</option>
+                    <option value="custom">Pilih Tanggal Kustom...</option>
+                  </SelectField>
+
+                  <SelectField
+                    label="5. Jumlah Device"
+                    value={manualForm.maxDevices}
+                    onChange={(e) => setManualForm((p) => ({ ...p, maxDevices: e.target.value }))}
+                  >
+                    <option value="global">
+                      Ikut Global ({formatDeviceLimitLabel(dashboard.devicePolicy?.maxDevicesPerUser ?? 1)})
+                    </option>
+                    <option value="1">1 Perangkat</option>
+                    <option value="2">2 Perangkat</option>
+                    <option value="3">3 Perangkat</option>
+                    <option value="5">5 Perangkat</option>
+                    <option value="0">Tanpa Batas</option>
+                  </SelectField>
+                </div>
+
+                {manualForm.expiryPreset === 'custom' ? (
+                  <InputField
+                    label="Tanggal Berakhir Akun (WIB)"
+                    type="date"
+                    required
+                    value={manualForm.customExpiryDate}
+                    onChange={(e) => setManualForm((p) => ({ ...p, customExpiryDate: e.target.value }))}
+                  />
+                ) : null}
+
+                <label className="flex items-center gap-2 text-xs font-semibold text-[#334155] cursor-pointer pt-1">
+                  <input
+                    type="checkbox"
+                    checked={manualForm.sendEmail}
+                    onChange={(e) => setManualForm((p) => ({ ...p, sendEmail: e.target.checked }))}
+                    className="w-4 h-4 rounded accent-[#2563EB]"
+                  />
+                  Kirim email otomatis berisi kode &amp; kata sandi sementara ke pengguna
+                </label>
+
+                <Button type="submit" variant="primary" icon={UserPlus} loading={creatingManualUser} fullWidth>
+                  Daftarkan Pengguna Manual
+                </Button>
+              </form>
+
+              {manualCreatedResult ? (
+                <NoticeBanner type="success" title={`Akun ${manualCreatedResult.name} Aktif`}>
+                  <div className="mt-2 space-y-1.5 text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white border border-emerald-200 px-3 py-2">
+                      <div>
+                        <span className="text-[#64748B]">Sandi Sementara:</span>{' '}
+                        <code className="font-black text-[#0F172A]">{manualCreatedResult.temporaryPassword}</code>
+                      </div>
+                      <Button
+                        size="xs"
+                        variant="light"
+                        icon={Copy}
+                        onClick={() => copyText(manualCreatedResult.temporaryPassword, 'Sandi sementara')}
+                      >
+                        Salin
+                      </Button>
+                    </div>
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white border border-emerald-200 px-3 py-2">
+                      <div>
+                        <span className="text-[#64748B]">Kode Terdaftar:</span>{' '}
+                        <code className="font-black text-[#1D4ED8]">{manualCreatedResult.code}</code>
+                      </div>
+                      <Button
+                        size="xs"
+                        variant="light"
+                        icon={Copy}
+                        onClick={() => copyText(manualCreatedResult.code, 'Kode')}
+                      >
+                        Salin
+                      </Button>
+                    </div>
+                    <div className="text-[11px] text-[#334155]">
+                      Berlaku: <strong>{manualCreatedResult.expiresLabel}</strong> · Device:{' '}
+                      <strong>{manualCreatedResult.deviceLimitLabel}</strong> · Email:{' '}
+                      <strong>{manualCreatedResult.emailSent ? 'Terkirim' : 'Tidak dikirim'}</strong>
+                    </div>
+                  </div>
+                </NoticeBanner>
+              ) : null}
+            </Card>
+
+            {/* KARTU KANAN: GENERATE MASSAL VIA TEMPLATE EXCEL BER-TRIGGER */}
+            <Card animate delay={0.05} className="p-5 sm:p-6 space-y-4">
+              <div className="flex items-center gap-3 border-b border-[#E2E8F0] pb-3.5">
+                <div className="w-10 h-10 rounded-xl bg-[#0284C7] text-white flex items-center justify-center shrink-0">
+                  <FileSpreadsheet className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-extrabold text-[#0F172A]">
+                    Generate Massal via Excel Ber-Trigger
+                  </h3>
+                  <p className="text-xs text-[#64748B]">
+                    Template dilengkapi dropdown pilihan untuk Kode, Masa Berlaku, &amp; Jumlah Device.
+                  </p>
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-[#BFDBFE] bg-[#F8FAFC] p-4 space-y-3">
+                <div className="text-xs font-bold text-[#1E3A8A]">
+                  Langkah 1: Unduh Template Excel dengan Trigger Dropdown
+                </div>
+                <p className="text-[11px] text-[#64748B] leading-relaxed">
+                  Kolom <strong>Generate Kode</strong>, <strong>Masa Berlaku</strong>, dan <strong>Jumlah Device</strong> sudah tertanam daftar dropdown di Excel &amp; Google Sheets agar Admin tinggal pilih.
+                </p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  icon={Download}
+                  onClick={() => {
+                    downloadBulkUserTemplateXlsx();
+                    showToast('Template Excel ber-trigger berhasil diunduh.');
+                  }}
+                >
+                  Unduh Template Excel (.xlsx)
+                </Button>
+              </div>
+
+              <div className="rounded-xl border border-[#E2E8F0] bg-white p-4 space-y-3">
+                <div className="text-xs font-bold text-[#0F172A]">
+                  Langkah 2: Unggah File Excel (.xlsx) yang Sudah Diisi
+                </div>
+                <label className="flex flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-[#93C5FD] bg-[#EFF6FF]/60 hover:bg-[#EFF6FF] p-5 cursor-pointer transition-colors text-center">
+                  <UploadCloud className="w-6 h-6 text-[#2563EB]" />
+                  <div className="text-xs font-extrabold text-[#1D4ED8]">
+                    {parsingExcel
+                      ? 'Membaca file Excel...'
+                      : excelFileName
+                      ? `File siap: ${excelFileName} (${excelRows.length} baris)`
+                      : 'Klik untuk memilih file .xlsx hasil isian'}
+                  </div>
+                  <span className="text-[11px] text-[#64748B]">Mendukung maksimal 200 user per file</span>
+                  <input
+                    type="file"
+                    accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                    onChange={handleExcelFileUpload}
+                    className="hidden"
+                  />
+                </label>
+
+                {excelRows.length > 0 ? (
+                  <div className="space-y-3 pt-1">
+                    <div className="max-h-44 overflow-auto rounded-xl border border-[#E2E8F0] text-[11px]">
+                      <table className="min-w-full divide-y divide-[#E2E8F0]">
+                        <thead className="bg-[#F8FAFC] font-extrabold text-[#475569] text-left">
+                          <tr>
+                            <th className="px-2.5 py-2">Nama</th>
+                            <th className="px-2.5 py-2">Email</th>
+                            <th className="px-2.5 py-2">Kode</th>
+                            <th className="px-2.5 py-2">Berlaku</th>
+                            <th className="px-2.5 py-2">Device</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-[#F1F5F9]">
+                          {excelRows.map((row) => (
+                            <tr key={`${row.rowNumber}-${row.email}`}>
+                              <td className="px-2.5 py-1.5 font-semibold text-[#0F172A]">{row.name}</td>
+                              <td className="px-2.5 py-1.5 text-[#475569]">{row.email}</td>
+                              <td className="px-2.5 py-1.5 font-mono text-[#1D4ED8]">{row.accessCode}</td>
+                              <td className="px-2.5 py-1.5 text-[#475569]">{row.expiresLabel}</td>
+                              <td className="px-2.5 py-1.5 text-[#475569]">{row.deviceLabel}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+
+                    <label className="flex items-center gap-2 text-xs font-semibold text-[#334155] cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={excelSendEmails}
+                        onChange={(e) => setExcelSendEmails(e.target.checked)}
+                        className="w-4 h-4 rounded accent-[#2563EB]"
+                      />
+                      Kirim email aktivasi ke pengguna (dibatasi kuota harian MailApp)
+                    </label>
+
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        type="button"
+                        variant="primary"
+                        icon={UserPlus}
+                        loading={processingExcelBulk}
+                        onClick={handleProcessBulkExcelUsers}
+                        className="flex-1"
+                      >
+                        Proses &amp; Daftarkan ({excelRows.length} User)
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="light"
+                        onClick={() => {
+                          setExcelRows([]);
+                          setExcelFileName('');
+                        }}
+                      >
+                        Batal
+                      </Button>
+                    </div>
+                  </div>
+                ) : null}
+
+                {bulkUserResult ? (
+                  <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3.5 space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <span className="font-extrabold text-emerald-800">
+                        {bulkUserResult.summary?.createdCount || 0} user didaftarkan ·{' '}
+                        {bulkUserResult.summary?.skippedCount || 0} dilewati
+                      </span>
+                      <Button
+                        size="xs"
+                        variant="emerald"
+                        icon={Download}
+                        onClick={() => downloadBulkRegisterResultXlsx(bulkUserResult.results || [])}
+                      >
+                        Unduh Hasil (.xlsx)
+                      </Button>
+                    </div>
+                    <div className="max-h-36 overflow-y-auto rounded-lg border border-emerald-200 bg-white divide-y divide-slate-100 text-[11px]">
+                      {(bulkUserResult.results || []).slice(0, 50).map((r, i) => (
+                        <div key={`${r.email}-${i}`} className="flex items-center justify-between px-3 py-1.5 gap-2">
+                          <span className="truncate font-medium text-[#0F172A]">
+                            {r.name} ({r.email})
+                          </span>
+                          <span className="font-mono font-bold text-[#1D4ED8] shrink-0">
+                            {r.status === 'created' ? `${r.code} · ${r.temporaryPassword}` : r.note}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
+              </div>
+            </Card>
+          </div>
+
+          {/* KARTU PENERBITAN KODE UNDANGAN SAJA (SELF-REGISTER) */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 pt-2">
+            <Card className="p-5 sm:p-6 space-y-4">
+              <div className="flex items-center gap-3 border-b border-[#E2E8F0] pb-3.5">
+                <div className="w-10 h-10 rounded-xl bg-[#1E3A8A] text-white flex items-center justify-center shrink-0">
                   <PlusCircle className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-base font-extrabold text-[#221F1D]">Buat 1 Kode Aktivasi</h3>
-                  <p className="text-xs text-[#6C6259]">Kode terenkripsi untuk pendaftaran pengguna baru.</p>
+                  <h3 className="text-base font-extrabold text-[#0F172A]">Buat 1 Kode Undangan Self-Register</h3>
+                  <p className="text-xs text-[#64748B]">Untuk pengguna yang akan mengisi form aktivasi sendiri.</p>
                 </div>
               </div>
 
@@ -600,34 +1139,31 @@ export default function AdminDashboardPage() {
                   <option value="7">7 hari</option>
                   <option value="30">30 hari</option>
                 </SelectField>
-                <Button type="submit" variant="primary" icon={PlusCircle} loading={creatingSingle} fullWidth>
-                  Generate Kode Aktivasi
+                <Button type="submit" variant="dark" icon={PlusCircle} loading={creatingSingle} fullWidth>
+                  Generate Kode Undangan
                 </Button>
               </form>
 
               {createdSingle ? (
                 <NoticeBanner type="success" title="Kode Aktivasi Berhasil Dibuat">
-                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white border border-[#C9E0DD] px-3 py-2">
-                    <code className="text-sm font-black tracking-wider text-[#221F1D]">{createdSingle.code}</code>
+                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white border border-emerald-200 px-3 py-2">
+                    <code className="text-sm font-black tracking-wider text-[#0F172A]">{createdSingle.code}</code>
                     <Button size="xs" variant="light" icon={Copy} onClick={() => copyText(createdSingle.code, 'Kode aktivasi')}>
                       Salin
                     </Button>
                   </div>
-                  {createdSingle.assignedEmail ? (
-                    <p className="text-xs mt-1.5">Khusus email: <strong>{createdSingle.assignedEmail}</strong></p>
-                  ) : null}
                 </NoticeBanner>
               ) : null}
             </Card>
 
-            <Card animate delay={0.05} className="p-5 sm:p-6 space-y-4">
-              <div className="flex items-center gap-3 border-b border-[#EFE4D8] pb-3.5">
-                <div className="w-10 h-10 rounded-xl bg-[#4B8C84] text-white flex items-center justify-center shrink-0">
+            <Card className="p-5 sm:p-6 space-y-4">
+              <div className="flex items-center gap-3 border-b border-[#E2E8F0] pb-3.5">
+                <div className="w-10 h-10 rounded-xl bg-[#475569] text-white flex items-center justify-center shrink-0">
                   <Layers className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-base font-extrabold text-[#221F1D]">Buat Kode Massal (Bulk)</h3>
-                  <p className="text-xs text-[#6C6259]">Maksimal 200 email sekaligus (pisahkan koma/baris baru).</p>
+                  <h3 className="text-base font-extrabold text-[#0F172A]">Buat Kode Undangan Massal (Daftar Email)</h3>
+                  <p className="text-xs text-[#64748B]">Maksimal 200 email sekaligus (pisahkan koma/baris baru).</p>
                 </div>
               </div>
 
@@ -649,15 +1185,15 @@ export default function AdminDashboardPage() {
                   <option value="7">7 hari</option>
                   <option value="30">30 hari</option>
                 </SelectField>
-                <Button type="submit" variant="dark" icon={Layers} loading={creatingBulk} fullWidth>
-                  Generate Kode Massal
+                <Button type="submit" variant="light" icon={Layers} loading={creatingBulk} fullWidth>
+                  Generate Kode Undangan Massal
                 </Button>
               </form>
 
               {bulkResult ? (
-                <div className="rounded-2xl border border-[#EAE0D5] bg-[#FAF6F0] p-3.5 space-y-2.5">
+                <div className="rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-3.5 space-y-2.5">
                   <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                    <span className="font-extrabold text-[#3C726B]">
+                    <span className="font-extrabold text-[#0284C7]">
                       {bulkResult.summary?.generated || 0} kode dibuat
                     </span>
                     {bulkResult.createdCodes?.length > 0 ? (
@@ -677,17 +1213,17 @@ export default function AdminDashboardPage() {
                     ) : null}
                   </div>
                   {bulkResult.summary?.registered?.length > 0 ? (
-                    <p className="text-[11px] text-[#9A4716]">
+                    <p className="text-[11px] text-[#1D4ED8]">
                       Sudah terdaftar sebelumnya ({bulkResult.summary.registered.length}):{' '}
                       {bulkResult.summary.registered.join(', ')}
                     </p>
                   ) : null}
                   {bulkResult.createdCodes?.length > 0 ? (
-                    <div className="max-h-36 overflow-y-auto rounded-xl border border-[#EAE0D5] bg-white divide-y divide-[#F4ECE1] text-xs">
+                    <div className="max-h-36 overflow-y-auto rounded-xl border border-[#E2E8F0] bg-white divide-y divide-[#F1F5F9] text-xs">
                       {bulkResult.createdCodes.map((row) => (
                         <div key={row.code} className="flex items-center justify-between px-3 py-1.5 gap-2">
-                          <span className="truncate text-[#35302D]">{row.email}</span>
-                          <code className="font-bold text-[#221F1D] shrink-0">{row.code}</code>
+                          <span className="truncate text-[#1E293B]">{row.email}</span>
+                          <code className="font-bold text-[#0F172A] shrink-0">{row.code}</code>
                         </div>
                       ))}
                     </div>
@@ -700,7 +1236,7 @@ export default function AdminDashboardPage() {
 
         {/* SECTION 3: TABEL PENGGUNA, KODE, & LOG */}
         <Card animate delay={0.1} className="overflow-hidden">
-          <div className="px-5 pt-4 border-b border-[#EAE0D5] flex flex-wrap items-center justify-between gap-3 bg-[#FAF6F0]">
+          <div className="px-5 pt-4 border-b border-[#E2E8F0] flex flex-wrap items-center justify-between gap-3 bg-[#F8FAFC]">
             <div className="flex flex-wrap gap-1.5 pb-3">
               {[
                 { id: 'users', label: `Pengguna (${dashboard.users.length})`, icon: Users },
@@ -716,8 +1252,8 @@ export default function AdminDashboardPage() {
                     onClick={() => setActiveTab(tab.id)}
                     className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-extrabold transition-all ${
                       active
-                        ? 'bg-[#221F1D] text-white shadow-xs'
-                        : 'bg-white border border-[#EAE0D5] text-[#6C6259] hover:text-[#221F1D]'
+                        ? 'bg-[#2563EB] text-white shadow-xs'
+                        : 'bg-white border border-[#E2E8F0] text-[#475569] hover:text-[#0F172A]'
                     }`}
                   >
                     <Icon className="w-3.5 h-3.5" />
@@ -732,61 +1268,79 @@ export default function AdminDashboardPage() {
             <div className="p-5 space-y-4">
               <div className="flex flex-col sm:flex-row gap-3">
                 <div className="relative flex-1">
-                  <Search className="w-4 h-4 text-[#857A70] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <Search className="w-4 h-4 text-[#64748B] absolute left-3.5 top-1/2 -translate-y-1/2" />
                   <input
                     type="text"
                     value={userSearch}
                     onChange={(e) => setUserSearch(e.target.value)}
                     placeholder="Cari nama, email, atau kode referral..."
-                    className="w-full rounded-xl border border-[#DDD0C0] bg-[#FAF6F0] focus:bg-white pl-10 pr-4 py-2 text-xs sm:text-sm outline-none focus:border-[#D96B27]"
+                    className="w-full rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] focus:bg-white pl-10 pr-4 py-2 text-xs sm:text-sm outline-none focus:border-[#2563EB]"
                   />
                 </div>
                 <select
                   value={userStatusFilter}
                   onChange={(e) => setUserStatusFilter(e.target.value)}
-                  className="rounded-xl border border-[#DDD0C0] bg-white px-3.5 py-2 text-xs font-bold text-[#35302D] outline-none focus:border-[#D96B27]"
+                  className="rounded-xl border border-[#CBD5E1] bg-white px-3.5 py-2 text-xs font-bold text-[#1E293B] outline-none focus:border-[#2563EB]"
                 >
                   <option value="all">Semua Status</option>
                   <option value="active">Aktif</option>
+                  <option value="expired">Kedaluwarsa</option>
                   <option value="suspended">Suspended</option>
                 </select>
               </div>
 
-              <div className="overflow-x-auto rounded-2xl border border-[#EAE0D5]">
-                <table className="min-w-full divide-y divide-[#EAE0D5] text-xs sm:text-sm">
-                  <thead className="bg-[#FAF6F0] text-left text-[11px] font-extrabold uppercase tracking-wider text-[#6C6259]">
+              <div className="overflow-x-auto rounded-2xl border border-[#E2E8F0]">
+                <table className="min-w-full divide-y divide-[#E2E8F0] text-xs sm:text-sm">
+                  <thead className="bg-[#F8FAFC] text-left text-[11px] font-extrabold uppercase tracking-wider text-[#475569]">
                     <tr>
                       <th className="px-4 py-3">Pengguna</th>
-                      <th className="px-4 py-3">Status</th>
+                      <th className="px-4 py-3">Status &amp; Berlaku</th>
                       <th className="px-4 py-3">Perangkat</th>
                       <th className="px-4 py-3">Referral</th>
                       <th className="px-4 py-3">Login Terakhir</th>
                       <th className="px-4 py-3 text-right">Aksi</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#F4ECE1] bg-white">
+                  <tbody className="divide-y divide-[#F1F5F9] bg-white">
                     {filteredUsers.length === 0 ? (
                       <tr>
-                        <td colSpan={6} className="px-4 py-8 text-center text-xs text-[#6C6259]">
+                        <td colSpan={6} className="px-4 py-8 text-center text-xs text-[#64748B]">
                           Tidak ada pengguna yang cocok.
                         </td>
                       </tr>
                     ) : (
                       filteredUsers.map((u) => (
-                        <tr key={u.id} className="hover:bg-[#FAF6F0]/70">
+                        <tr key={u.id} className="hover:bg-[#F8FAFC]">
                           <td className="px-4 py-3">
-                            <div className="font-extrabold text-[#221F1D]">{u.name}</div>
-                            <div className="text-xs text-[#6C6259]">{u.email}</div>
+                            <div className="font-extrabold text-[#0F172A]">{u.name}</div>
+                            <div className="text-xs text-[#64748B]">{u.email}</div>
                             {u.mustChangePassword ? (
                               <Badge tone="amber" className="mt-1">Wajib Ubah Sandi</Badge>
                             ) : null}
                           </td>
-                          <td className="px-4 py-3">
-                            <Badge tone={u.status === 'active' ? 'green' : 'red'}>
-                              {u.status === 'active' ? 'Aktif' : 'Suspended'}
-                            </Badge>
+                          <td className="px-4 py-3 space-y-1">
+                            <div>
+                              <Badge
+                                tone={
+                                  u.status !== 'active'
+                                    ? 'red'
+                                    : u.isExpired
+                                    ? 'amber'
+                                    : 'green'
+                                }
+                              >
+                                {u.status !== 'active'
+                                  ? 'Suspended'
+                                  : u.isExpired
+                                  ? 'Kedaluwarsa'
+                                  : 'Aktif'}
+                              </Badge>
+                            </div>
+                            <div className="text-[11px] text-[#64748B]">
+                              {u.expiresAt ? `s/d ${u.expiresAt}` : 'Tanpa batas waktu'}
+                            </div>
                           </td>
-                          <td className="px-4 py-3 text-xs text-[#6C6259]">
+                          <td className="px-4 py-3 text-xs text-[#475569]">
                             {(() => {
                               const count = u.deviceCount ?? (u.device ? 1 : 0);
                               const limit =
@@ -808,27 +1362,27 @@ export default function AdminDashboardPage() {
                                   </div>
                                   {devicesList.length > 0 ? (
                                     <div>
-                                      <div className="font-bold text-[#221F1D] truncate max-w-[200px]">
+                                      <div className="font-bold text-[#0F172A] truncate max-w-[200px]">
                                         {devicesList[0].label}
                                       </div>
-                                      <div className="text-[11px] text-[#857A70]">
+                                      <div className="text-[11px] text-[#64748B]">
                                         {devicesList.length > 1
                                           ? `+${devicesList.length - 1} perangkat lain · Aktif: ${devicesList[0].lastSeenAt}`
                                           : `Aktif: ${devicesList[0].lastSeenAt}`}
                                       </div>
                                     </div>
                                   ) : (
-                                    <span className="text-[#A59A8F]">Belum ada perangkat terikat</span>
+                                    <span className="text-[#94A3B8]">Belum ada perangkat terikat</span>
                                   )}
                                 </div>
                               );
                             })()}
                           </td>
                           <td className="px-4 py-3 text-xs">
-                            <div className="font-mono font-bold text-[#221F1D]">{u.referralCode || '-'}</div>
-                            <div className="text-[11px] text-[#6C6259]">{u.referralCount || 0} undangan</div>
+                            <div className="font-mono font-bold text-[#0F172A]">{u.referralCode || '-'}</div>
+                            <div className="text-[11px] text-[#64748B]">{u.referralCount || 0} undangan</div>
                           </td>
-                          <td className="px-4 py-3 text-xs text-[#6C6259] whitespace-nowrap">
+                          <td className="px-4 py-3 text-xs text-[#64748B] whitespace-nowrap">
                             {u.lastLoginAt || '-'}
                           </td>
                           <td className="px-4 py-3">
@@ -843,7 +1397,7 @@ export default function AdminDashboardPage() {
                                       u.status === 'active' ? 'Suspended' : 'Aktif'
                                     }?`,
                                     confirmLabel: u.status === 'active' ? 'Nonaktifkan' : 'Aktifkan',
-                                    confirmVariant: u.status === 'active' ? 'danger' : 'emerald',
+                                    variant: u.status === 'active' ? 'danger' : 'emerald',
                                     onConfirm: async () => {
                                       const res = await callBackend('admin_toggle_user', {
                                         ...getCredentials('admin'),
@@ -868,7 +1422,7 @@ export default function AdminDashboardPage() {
                                     title: 'Reset Password Pengguna + Kirim Email',
                                     message: `Buat kata sandi sementara baru untuk ${u.email}, keluarkan sesi aktif, dan kirimkan pemberitahuan otomatis ke email pengguna?`,
                                     confirmLabel: 'Reset & Kirim Email',
-                                    confirmVariant: 'primary',
+                                    variant: 'primary',
                                     onConfirm: async () => {
                                       const res = await callBackend('admin_reset_password', {
                                         ...getCredentials('admin'),
@@ -891,7 +1445,7 @@ export default function AdminDashboardPage() {
                                 icon={Smartphone}
                                 onClick={() => openDeviceModal(u)}
                               >
-                                Kelola Device ({u.deviceCount ?? (u.device ? 1 : 0)})
+                                Kelola ({u.deviceCount ?? (u.device ? 1 : 0)})
                               </Button>
 
                               <Button
@@ -931,19 +1485,19 @@ export default function AdminDashboardPage() {
               <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                 <div className="flex flex-col sm:flex-row gap-3 flex-1">
                   <div className="relative flex-1">
-                    <Search className="w-4 h-4 text-[#857A70] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    <Search className="w-4 h-4 text-[#64748B] absolute left-3.5 top-1/2 -translate-y-1/2" />
                     <input
                       type="text"
                       value={codeSearch}
                       onChange={(e) => setCodeSearch(e.target.value)}
-                      placeholder="Cari email tujuan atau pemakai kode..."
-                      className="w-full rounded-xl border border-[#DDD0C0] bg-[#FAF6F0] focus:bg-white pl-10 pr-4 py-2 text-xs sm:text-sm outline-none focus:border-[#D96B27]"
+                      placeholder="Cari nama, email tujuan, atau pemakai kode..."
+                      className="w-full rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] focus:bg-white pl-10 pr-4 py-2 text-xs sm:text-sm outline-none focus:border-[#2563EB]"
                     />
                   </div>
                   <select
                     value={codeStatusFilter}
                     onChange={(e) => setCodeStatusFilter(e.target.value)}
-                    className="rounded-xl border border-[#DDD0C0] bg-white px-3.5 py-2 text-xs font-bold text-[#35302D] outline-none focus:border-[#D96B27]"
+                    className="rounded-xl border border-[#CBD5E1] bg-white px-3.5 py-2 text-xs font-bold text-[#1E293B] outline-none focus:border-[#2563EB]"
                   >
                     <option value="all">Semua Status</option>
                     <option value="active">Aktif</option>
@@ -979,9 +1533,9 @@ export default function AdminDashboardPage() {
                 </NoticeBanner>
               ) : null}
 
-              <div className="overflow-x-auto rounded-2xl border border-[#EAE0D5]">
-                <table className="min-w-full divide-y divide-[#EAE0D5] text-xs sm:text-sm">
-                  <thead className="bg-[#FAF6F0] text-left text-[11px] font-extrabold uppercase tracking-wider text-[#6C6259]">
+              <div className="overflow-x-auto rounded-2xl border border-[#E2E8F0]">
+                <table className="min-w-full divide-y divide-[#E2E8F0] text-xs sm:text-sm">
+                  <thead className="bg-[#F8FAFC] text-left text-[11px] font-extrabold uppercase tracking-wider text-[#475569]">
                     <tr>
                       <th className="px-4 py-3">ID &amp; Tujuan</th>
                       <th className="px-4 py-3">Status</th>
@@ -990,10 +1544,10 @@ export default function AdminDashboardPage() {
                       <th className="px-4 py-3 text-right">Aksi</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#F4ECE1] bg-white">
+                  <tbody className="divide-y divide-[#F1F5F9] bg-white">
                     {filteredCodes.length === 0 ? (
                       <tr>
-                        <td colSpan={5} className="px-4 py-8 text-center text-xs text-[#6C6259]">
+                        <td colSpan={5} className="px-4 py-8 text-center text-xs text-[#64748B]">
                           Tidak ada kode aktivasi yang cocok.
                         </td>
                       </tr>
@@ -1011,25 +1565,27 @@ export default function AdminDashboardPage() {
                             ? 'Kedaluwarsa'
                             : 'Dicabut';
                         return (
-                          <tr key={c.id} className="hover:bg-[#FAF6F0]/70">
+                          <tr key={c.id} className="hover:bg-[#F8FAFC]">
                             <td className="px-4 py-3">
-                              <div className="font-extrabold text-[#221F1D]">#{c.id}</div>
-                              <div className="text-xs text-[#6C6259]">{c.assignedEmail || 'Bebas (siapa saja)'}</div>
+                              <div className="font-extrabold text-[#0F172A]">
+                                #{c.id} {c.assignedName ? `· ${c.assignedName}` : ''}
+                              </div>
+                              <div className="text-xs text-[#64748B]">{c.assignedEmail || 'Bebas (siapa saja)'}</div>
                             </td>
                             <td className="px-4 py-3">
                               <Badge tone={tone}>{label}</Badge>
                             </td>
-                            <td className="px-4 py-3 text-xs text-[#6C6259] whitespace-nowrap">
-                              {c.expiresAt || <span className="text-[#A59A8F]">Tanpa batas</span>}
+                            <td className="px-4 py-3 text-xs text-[#64748B] whitespace-nowrap">
+                              {c.expiresAt || <span className="text-[#94A3B8]">Tanpa batas</span>}
                             </td>
-                            <td className="px-4 py-3 text-xs text-[#6C6259]">
+                            <td className="px-4 py-3 text-xs text-[#64748B]">
                               {c.usedByEmail ? (
                                 <div>
-                                  <div className="font-bold text-[#221F1D]">{c.usedByName || c.usedByEmail}</div>
-                                  <div className="text-[11px] text-[#857A70]">{c.usedByEmail}</div>
+                                  <div className="font-bold text-[#0F172A]">{c.usedByName || c.usedByEmail}</div>
+                                  <div className="text-[11px] text-[#64748B]">{c.usedByEmail}</div>
                                 </div>
                               ) : (
-                                <span className="text-[#A59A8F]">-</span>
+                                <span className="text-[#94A3B8]">-</span>
                               )}
                             </td>
                             <td className="px-4 py-3">
@@ -1111,7 +1667,7 @@ export default function AdminDashboardPage() {
           {activeTab === 'logs' ? (
             <div className="p-5 space-y-4">
               <div className="flex items-center justify-between gap-2">
-                <p className="text-xs text-[#6C6259]">Menampilkan catatan audit terbaru sistem (WIB).</p>
+                <p className="text-xs text-[#64748B]">Menampilkan catatan audit terbaru sistem (WIB).</p>
                 {dashboard.logs.length > 0 ? (
                   <Button
                     size="xs"
@@ -1135,20 +1691,20 @@ export default function AdminDashboardPage() {
                 ) : null}
               </div>
 
-              <div className="divide-y divide-[#F4ECE1] rounded-2xl border border-[#EAE0D5] bg-white">
+              <div className="divide-y divide-[#F1F5F9] rounded-2xl border border-[#E2E8F0] bg-white">
                 {dashboard.logs.length === 0 ? (
-                  <div className="py-10 text-center text-xs text-[#6C6259]">Belum ada log aktivitas.</div>
+                  <div className="py-10 text-center text-xs text-[#64748B]">Belum ada log aktivitas.</div>
                 ) : (
                   dashboard.logs.map((log) => (
                     <div key={log.id} className="p-3.5 sm:px-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                       <div className="space-y-0.5 min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
                           <Badge tone="slate">{log.action}</Badge>
-                          <span className="text-xs font-bold text-[#221F1D]">{log.actorEmail}</span>
-                          <span className="text-[11px] text-[#857A70]">{log.createdAt}</span>
+                          <span className="text-xs font-bold text-[#0F172A]">{log.actorEmail}</span>
+                          <span className="text-[11px] text-[#64748B]">{log.createdAt}</span>
                         </div>
                         {log.metadata ? (
-                          <div className="text-[11px] font-mono text-[#6C6259] truncate">{log.metadata}</div>
+                          <div className="text-[11px] font-mono text-[#475569] truncate">{log.metadata}</div>
                         ) : null}
                       </div>
 
@@ -1178,8 +1734,8 @@ export default function AdminDashboardPage() {
           ) : null}
         </Card>
 
-        {/* SECTION 4: BURNT ORANGE CTA BANNER */}
-        <section className="rounded-2xl bg-gradient-to-r from-[#D96821] via-[#E1732B] to-[#C85919] text-white px-6 py-7 sm:px-10 sm:py-8 shadow-warm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        {/* SECTION 4: CORPORATE BLUE CTA BANNER */}
+        <section className="rounded-2xl bg-gradient-to-r from-[#1E3A8A] via-[#2563EB] to-[#0284C7] text-white px-6 py-7 sm:px-10 sm:py-8 shadow-warm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1">
             <h2 className="text-xl sm:text-2xl font-black tracking-tight">
               Sesuaikan nama instansi &amp; logo aplikasi?
@@ -1190,7 +1746,7 @@ export default function AdminDashboardPage() {
           </div>
           <Link to="/admin/settings" className="shrink-0">
             <Button variant="white" size="lg">
-              <span>Pengaturan Branding</span>
+              <span>Buka Branding Studio</span>
               <ArrowRight className="w-4 h-4" />
             </Button>
           </Link>
@@ -1199,6 +1755,7 @@ export default function AdminDashboardPage() {
 
       <EditorialFooter mode="admin" />
 
+      {/* MODALS */}
       <Modal
         open={viewCodeModal.open}
         onClose={() => setViewCodeModal({ open: false, data: null })}
@@ -1208,8 +1765,8 @@ export default function AdminDashboardPage() {
       >
         {viewCodeModal.data ? (
           <div className="space-y-4">
-            <div className="rounded-2xl border border-[#EAE0D5] bg-[#FAF6F0] p-4 flex items-center justify-between gap-3">
-              <code className="text-lg font-black tracking-wider text-[#221F1D]">{viewCodeModal.data.code}</code>
+            <div className="rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 flex items-center justify-between gap-3">
+              <code className="text-lg font-black tracking-wider text-[#0F172A]">{viewCodeModal.data.code}</code>
               <Button size="xs" variant="primary" icon={Copy} onClick={() => copyText(viewCodeModal.data.code, 'Kode')}>
                 Salin
               </Button>
@@ -1219,7 +1776,7 @@ export default function AdminDashboardPage() {
                 Kode dibuatkan ulang secara otomatis dari catatan lama agar dapat disalin kembali.
               </NoticeBanner>
             ) : null}
-            <div className="text-xs space-y-1.5 text-[#6C6259]">
+            <div className="text-xs space-y-1.5 text-[#475569]">
               <div><strong>Email Tujuan:</strong> {viewCodeModal.data.assignedEmail || 'Bebas'}</div>
               <div>
                 <strong>Status Pemakaian:</strong>{' '}
@@ -1263,7 +1820,7 @@ export default function AdminDashboardPage() {
         title="Password Sementara Berhasil Dibuat"
         icon={MailCheck}
         maxWidth="max-w-md"
-        headerClass="bg-[#EEF5F4] border-b border-[#C9E0DD] text-[#284D48]"
+        headerClass="bg-emerald-50 border-b border-emerald-200 text-emerald-900"
       >
         {resetResultModal.data ? (
           <div className="space-y-4">
@@ -1275,9 +1832,9 @@ export default function AdminDashboardPage() {
                   }`}
             </NoticeBanner>
             <div className="space-y-1.5">
-              <div className="text-xs font-bold text-[#6C6259]">Salinan Kata Sandi Sementara (Wajib Diganti Saat Login):</div>
-              <div className="rounded-2xl border border-[#EAE0D5] bg-[#FAF6F0] p-3.5 flex items-center justify-between gap-3">
-                <code className="text-base font-black text-[#221F1D] select-all">
+              <div className="text-xs font-bold text-[#475569]">Salinan Kata Sandi Sementara (Wajib Diganti Saat Login):</div>
+              <div className="rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-3.5 flex items-center justify-between gap-3">
+                <code className="text-base font-black text-[#0F172A] select-all">
                   {resetResultModal.data.temporaryPassword}
                 </code>
                 <Button
@@ -1294,24 +1851,22 @@ export default function AdminDashboardPage() {
         ) : null}
       </Modal>
 
+      {/* MODAL KELOLA PERANGKAT & MASA BERLAKU PER AKUN */}
       <Modal
         open={deviceModal.open && !!activeDeviceModalUser}
-        onClose={() => setDeviceModal({ open: false, userId: null, customLimit: 'global' })}
-        title={activeDeviceModalUser ? `Kelola Perangkat — ${activeDeviceModalUser.name}` : 'Kelola Perangkat'}
+        onClose={() => setDeviceModal({ open: false, userId: null, customLimit: 'global', expiryValue: '' })}
+        title={activeDeviceModalUser ? `Kelola Akses & Perangkat — ${activeDeviceModalUser.name}` : 'Kelola Perangkat'}
         icon={MonitorSmartphone}
         maxWidth="max-w-lg"
       >
         {activeDeviceModalUser ? (
           <div className="space-y-5">
-            <div className="rounded-2xl border border-[#EAE0D5] bg-[#FAF6F0] p-4 space-y-3">
+            {/* BATAS DEVICE PER AKUN */}
+            <div className="rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <div className="text-xs font-extrabold text-[#221F1D]">
-                    Batas Perangkat Khusus Akun
-                  </div>
-                  <div className="text-[11px] text-[#6C6259]">
-                    {activeDeviceModalUser.email}
-                  </div>
+                  <div className="text-xs font-extrabold text-[#0F172A]">Batas Perangkat Khusus Akun</div>
+                  <div className="text-[11px] text-[#64748B]">{activeDeviceModalUser.email}</div>
                 </div>
                 <Badge tone={activeDeviceModalUser.customDeviceLimit !== null ? 'orange' : 'slate'}>
                   {activeDeviceModalUser.customDeviceLimit !== null
@@ -1325,9 +1880,7 @@ export default function AdminDashboardPage() {
                   <SelectField
                     label="Pilihan Batas Akun"
                     value={deviceModal.customLimit}
-                    onChange={(e) =>
-                      setDeviceModal((prev) => ({ ...prev, customLimit: e.target.value }))
-                    }
+                    onChange={(e) => setDeviceModal((prev) => ({ ...prev, customLimit: e.target.value }))}
                   >
                     <option value="global">
                       Ikut Pengaturan Global ({formatDeviceLimitLabel(dashboard.devicePolicy?.maxDevicesPerUser ?? 1)})
@@ -1339,20 +1892,55 @@ export default function AdminDashboardPage() {
                     <option value="0">Tanpa Batas</option>
                   </SelectField>
                 </div>
-                <Button
-                  size="sm"
-                  variant="primary"
-                  loading={savingUserDeviceLimit}
-                  onClick={handleSaveUserDeviceLimit}
-                >
+                <Button size="sm" variant="primary" loading={savingUserDeviceLimit} onClick={handleSaveUserDeviceLimit}>
                   Simpan Batas
                 </Button>
               </div>
             </div>
 
+            {/* MASA BERLAKU AKUN */}
+            <div className="rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="text-xs font-extrabold text-[#0F172A]">Masa Berlaku Akun (WIB)</div>
+                <Badge tone={activeDeviceModalUser.isExpired ? 'amber' : 'green'}>
+                  {activeDeviceModalUser.expiresAt
+                    ? `s/d ${activeDeviceModalUser.expiresAt}`
+                    : 'Tanpa Batas Waktu'}
+                </Badge>
+              </div>
+
+              <div className="flex flex-col sm:flex-row gap-2.5 sm:items-end">
+                <div className="flex-1">
+                  <InputField
+                    label="Tanggal & Jam Berakhir"
+                    type="datetime-local"
+                    value={deviceModal.expiryValue}
+                    onChange={(e) => setDeviceModal((prev) => ({ ...prev, expiryValue: e.target.value }))}
+                  />
+                </div>
+                <Button
+                  size="sm"
+                  variant="light"
+                  loading={savingUserExpiry}
+                  onClick={() => handleSaveUserExpiry('')}
+                >
+                  Hapus Batas
+                </Button>
+                <Button
+                  size="sm"
+                  variant="primary"
+                  loading={savingUserExpiry}
+                  onClick={() => handleSaveUserExpiry()}
+                >
+                  Simpan Masa
+                </Button>
+              </div>
+            </div>
+
+            {/* DAFTAR PERANGKAT TERIKAT */}
             <div className="space-y-2.5">
               <div className="flex items-center justify-between">
-                <div className="text-xs font-extrabold uppercase tracking-wider text-[#6C6259]">
+                <div className="text-xs font-extrabold uppercase tracking-wider text-[#475569]">
                   Perangkat Aktif Terdaftar ({activeDeviceModalUser.devices?.length || 0})
                 </div>
                 {(activeDeviceModalUser.devices?.length || 0) > 0 ? (
@@ -1383,27 +1971,27 @@ export default function AdminDashboardPage() {
               </div>
 
               {(activeDeviceModalUser.devices?.length || 0) === 0 ? (
-                <div className="rounded-2xl border border-dashed border-[#DDD0C0] bg-white px-4 py-6 text-center text-xs text-[#857A70]">
+                <div className="rounded-2xl border border-dashed border-[#CBD5E1] bg-white px-4 py-6 text-center text-xs text-[#64748B]">
                   Belum ada perangkat aktif yang terikat dengan akun ini.
                 </div>
               ) : (
-                <div className="max-h-64 overflow-y-auto space-y-2 pr-0.5">
+                <div className="max-h-60 overflow-y-auto space-y-2 pr-0.5">
                   {activeDeviceModalUser.devices.map((dev, idx) => (
                     <div
                       key={dev.id}
-                      className="rounded-xl border border-[#EAE0D5] bg-white px-3.5 py-2.5 flex items-center justify-between gap-3"
+                      className="rounded-xl border border-[#E2E8F0] bg-white px-3.5 py-2.5 flex items-center justify-between gap-3"
                     >
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5">
-                          <Smartphone className="w-3.5 h-3.5 text-[#D96B27] shrink-0" />
-                          <span className="text-xs font-extrabold text-[#221F1D] truncate">
+                          <Smartphone className="w-3.5 h-3.5 text-[#2563EB] shrink-0" />
+                          <span className="text-xs font-extrabold text-[#0F172A] truncate">
                             #{idx + 1} · {dev.label}
                           </span>
                         </div>
-                        <div className="text-[11px] text-[#6C6259] mt-0.5">
+                        <div className="text-[11px] text-[#475569] mt-0.5">
                           {[dev.os, dev.browser, dev.type].filter(Boolean).join(' · ') || 'Browser'}
                         </div>
-                        <div className="text-[11px] text-[#857A70]">
+                        <div className="text-[11px] text-[#64748B]">
                           Terakhir aktif: {dev.lastSeenAt || dev.createdAt || '-'}
                         </div>
                       </div>

@@ -155,16 +155,16 @@ export default function Step5ResultCanvas({
   return (
     <div className="space-y-6">
       <Card animate className="p-5 sm:p-7 space-y-5">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#EFE4D8] pb-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#E2E8F0] pb-4">
           <div>
-            <div className="inline-flex items-center gap-1.5 rounded-full bg-[#FBECE2] border border-[#F0CEB9] px-3 py-1 text-xs font-extrabold text-[#9A4716]">
-              <Cpu className="w-3.5 h-3.5 text-[#D96B27]" />
+            <div className="inline-flex items-center gap-1.5 rounded-full bg-[#EFF6FF] border border-[#BFDBFE] px-3 py-1 text-xs font-extrabold text-[#1E40AF]">
+              <Cpu className="w-3.5 h-3.5 text-[#2563EB]" />
               Langkah 5 dari 5 · Platform AI Tujuan
             </div>
-            <h2 className="text-xl sm:text-2xl font-black text-[#221F1D] mt-2">
-              Pilih Platform AI Tujuan (<span className="text-[#D96B27]">19 Engine</span>)
+            <h2 className="text-xl sm:text-2xl font-black text-[#0F172A] mt-2">
+              Pilih Platform AI Tujuan (<span className="text-[#2563EB]">19 Engine</span>)
             </h2>
-            <p className="text-sm text-[#6C6259] mt-0.5">
+            <p className="text-sm text-[#475569] mt-0.5">
               Instruksi prompt otomatis beradaptasi agar optimal di engine AI pilihan Anda.
             </p>
           </div>
@@ -183,20 +183,20 @@ export default function Step5ResultCanvas({
                 onClick={() => updateState({ targetAI: engine.name })}
                 className={`rounded-xl border p-3 text-left transition-all flex items-start gap-2.5 ${
                   active
-                    ? 'bg-[#FBECE2] border-[#D96B27] ring-2 ring-[#D96B27]/20 shadow-xs'
-                    : 'bg-white border-[#EAE0D5] hover:border-[#D96B27]/60 hover:bg-[#FAF6F0]'
+                    ? 'bg-[#EFF6FF] border-[#2563EB] ring-2 ring-[#2563EB]/20 shadow-xs'
+                    : 'bg-white border-[#E2E8F0] hover:border-[#2563EB]/60 hover:bg-[#F8FAFC]'
                 }`}
               >
                 <span
                   className={`w-8 h-8 rounded-lg text-[11px] font-black flex items-center justify-center shrink-0 ${
-                    active ? 'bg-[#D96B27] text-white' : 'bg-[#FAF6F0] border border-[#EAE0D5] text-[#35302D]'
+                    active ? 'bg-[#2563EB] text-white' : 'bg-[#F8FAFC] border border-[#E2E8F0] text-[#1E293B]'
                   }`}
                 >
                   {engine.icon}
                 </span>
                 <div className="min-w-0">
-                  <div className="text-xs font-extrabold text-[#221F1D] truncate">{engine.name}</div>
-                  <div className="text-[10px] text-[#6C6259] line-clamp-1">{engine.desc}</div>
+                  <div className="text-xs font-extrabold text-[#0F172A] truncate">{engine.name}</div>
+                  <div className="text-[10px] text-[#475569] line-clamp-1">{engine.desc}</div>
                 </div>
               </button>
             );
@@ -214,11 +214,11 @@ export default function Step5ResultCanvas({
       <Card animate delay={0.05} className="p-5 sm:p-7 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <h3 className="text-lg font-extrabold text-[#221F1D] flex items-center gap-2">
-              <Sparkles className="w-5 h-5 text-[#D96B27]" />
+            <h3 className="text-lg font-extrabold text-[#0F172A] flex items-center gap-2">
+              <Sparkles className="w-5 h-5 text-[#2563EB]" />
               Prompt Final Siap Pakai
             </h3>
-            <p className="text-xs text-[#6C6259] mt-0.5">
+            <p className="text-xs text-[#475569] mt-0.5">
               {promptText.length.toLocaleString('id-ID')} karakter · {wordCount.toLocaleString('id-ID')} kata
             </p>
           </div>
@@ -240,10 +240,10 @@ export default function Step5ResultCanvas({
           readOnly
           value={promptText}
           rows={11}
-          className="w-full rounded-2xl border border-[#DDD0C0] bg-[#FAF6F0] p-4 text-xs sm:text-sm font-mono text-[#221F1D] leading-relaxed outline-none focus:border-[#D96B27]"
+          className="w-full rounded-2xl border border-[#CBD5E1] bg-[#F8FAFC] p-4 text-xs sm:text-sm font-mono text-[#0F172A] leading-relaxed outline-none focus:border-[#2563EB]"
         />
 
-        <div className="pt-3 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 border-t border-[#EFE4D8]">
+        <div className="pt-3 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 border-t border-[#E2E8F0]">
           <Button variant="light" icon={ArrowLeft} onClick={onBack}>
             Kembali ke Pengaturan
           </Button>
@@ -267,16 +267,16 @@ export default function Step5ResultCanvas({
 
       {(aiResponse || aiError || runningAi) ? (
         <Card animate className="p-5 sm:p-7 space-y-5">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#EFE4D8] pb-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#E2E8F0] pb-4">
             <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-[#D96B27] text-white flex items-center justify-center">
+              <div className="w-9 h-9 rounded-xl bg-[#2563EB] text-white flex items-center justify-center">
                 <Bot className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="text-base sm:text-lg font-extrabold text-[#221F1D]">
+                <h3 className="text-base sm:text-lg font-extrabold text-[#0F172A]">
                   Hasil Eksekusi Gemini AI &amp; Web Canvas
                 </h3>
-                <p className="text-xs text-[#6C6259]">
+                <p className="text-xs text-[#475569]">
                   {runningAi ? 'Sedang melakukan streaming jawaban...' : 'Output selesai dibuat.'}
                 </p>
               </div>
@@ -292,8 +292,8 @@ export default function Step5ResultCanvas({
           {aiError ? <NoticeBanner type="error">{aiError}</NoticeBanner> : null}
 
           {extractedHtml ? (
-            <div className="rounded-2xl border border-[#EAE0D5] overflow-hidden bg-[#221F1D]">
-              <div className="bg-[#221F1D] border-b border-[#3A3430] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+            <div className="rounded-2xl border border-[#E2E8F0] overflow-hidden bg-[#0F172A]">
+              <div className="bg-[#0F172A] border-b border-[#3A3430] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5">
                   {[
                     { id: 'split', label: 'Split View', icon: Columns2 },
@@ -308,7 +308,7 @@ export default function Step5ResultCanvas({
                         type="button"
                         onClick={() => setCanvasMode(tab.id)}
                         className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-bold transition-colors ${
-                          active ? 'bg-[#D96B27] text-white' : 'text-[#DED2C4] hover:bg-[#35302D]'
+                          active ? 'bg-[#2563EB] text-white' : 'text-[#DED2C4] hover:bg-[#1E293B]'
                         }`}
                       >
                         <Icon className="w-3.5 h-3.5" />
@@ -333,7 +333,7 @@ export default function Step5ResultCanvas({
 
               <div className={`grid ${canvasMode === 'split' ? 'grid-cols-1 lg:grid-cols-2' : 'grid-cols-1'} bg-white`}>
                 {canvasMode !== 'preview' ? (
-                  <pre className="p-4 bg-[#221F1D] text-[#A9DFD8] text-xs font-mono overflow-auto max-h-[540px] border-b lg:border-b-0 lg:border-r border-[#3A3430]">
+                  <pre className="p-4 bg-[#0F172A] text-[#A9DFD8] text-xs font-mono overflow-auto max-h-[540px] border-b lg:border-b-0 lg:border-r border-[#3A3430]">
                     <code>{extractedHtml}</code>
                   </pre>
                 ) : null}
@@ -352,11 +352,11 @@ export default function Step5ResultCanvas({
 
           {aiResponse ? (
             <div className="space-y-2">
-              <div className="text-xs font-extrabold uppercase tracking-wider text-[#6C6259]">
+              <div className="text-xs font-extrabold uppercase tracking-wider text-[#475569]">
                 Penjelasan &amp; Teks Lengkap dari AI
               </div>
               <div
-                className="ai-content max-w-none rounded-2xl border border-[#EAE0D5] bg-[#FAF6F0] p-5 overflow-x-auto"
+                className="ai-content max-w-none rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-5 overflow-x-auto"
                 dangerouslySetInnerHTML={{ __html: sanitizedMarkdownHtml }}
               />
             </div>
@@ -381,7 +381,7 @@ export default function Step5ResultCanvas({
           title="Fullscreen Media Preview"
           srcDoc={extractedHtml}
           sandbox="allow-scripts allow-forms allow-modals allow-popups"
-          className="w-full h-[72vh] rounded-xl border border-[#EAE0D5] bg-white"
+          className="w-full h-[72vh] rounded-xl border border-[#E2E8F0] bg-white"
         />
       </Modal>
     </div>

@@ -81,12 +81,12 @@ export default function AISettingsModal({ open, onClose, onSaved }) {
         />
 
         <div className="flex items-center justify-between text-xs">
-          <span className="text-[#6C6259]">Belum punya API Key gratis?</span>
+          <span className="text-[#475569]">Belum punya API Key gratis?</span>
           <a
             href="https://aistudio.google.com/apikey"
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1 font-bold text-[#D96B27] hover:underline"
+            className="inline-flex items-center gap-1 font-bold text-[#2563EB] hover:underline"
           >
             Ambil di Google AI Studio
             <ExternalLink className="w-3 h-3" />
@@ -108,8 +108,8 @@ export default function AISettingsModal({ open, onClose, onSaved }) {
                 onClick={() => setModel(preset)}
                 className={`rounded-lg border px-2.5 py-1 text-[11px] font-bold transition-colors ${
                   model === preset
-                    ? 'bg-[#FBECE2] border-[#D96B27] text-[#9A4716]'
-                    : 'bg-[#FAF6F0] border-[#EAE0D5] text-[#6C6259] hover:bg-[#F4ECE1]'
+                    ? 'bg-[#EFF6FF] border-[#2563EB] text-[#1E40AF]'
+                    : 'bg-[#F8FAFC] border-[#E2E8F0] text-[#475569] hover:bg-[#F1F5F9]'
                 }`}
               >
                 {preset}
@@ -125,7 +125,7 @@ export default function AISettingsModal({ open, onClose, onSaved }) {
           </NoticeBanner>
         ) : null}
 
-        <div className="pt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#EFE4D8]">
+        <div className="pt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#E2E8F0]">
           <div className="flex items-center gap-2">
             <Button type="button" variant="light" size="sm" icon={PlugZap} loading={testing} onClick={handleTest}>
               Tes Koneksi

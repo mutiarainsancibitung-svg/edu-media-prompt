@@ -61,7 +61,7 @@ export default function ReferralPage() {
       title="Kode referral saya"
       subtitle="Bagikan kode ini kepada rekan pendidik. Setiap pendaftaran baru yang berhasil menggunakan kode Anda akan tercatat otomatis."
       topRight={
-        <Link to="/">
+        <Link to="/generator">
           <Button size="xs" variant="primary" icon={ArrowLeft}>
             Kembali ke Generator
           </Button>
@@ -76,14 +76,14 @@ export default function ReferralPage() {
         ) : null}
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-          <div className="lg:col-span-2 rounded-2xl border border-[#F0D3BF] bg-peach-band p-6 space-y-3">
-            <span className="text-[11px] font-black uppercase tracking-widest text-[#9A4716]">
+          <div className="lg:col-span-2 rounded-2xl border border-[#BFDBFE] bg-corporate-band p-6 space-y-3">
+            <span className="text-[11px] font-black uppercase tracking-widest text-[#1D4ED8]">
               Kode Referral Pribadi
             </span>
-            <div className="font-mono text-2xl sm:text-4xl font-black tracking-wider text-[#221F1D] break-all">
+            <div className="font-mono text-2xl sm:text-4xl font-black tracking-wider text-[#0F172A] break-all">
               {code}
             </div>
-            <p className="text-xs text-[#6C6259]">
+            <p className="text-xs text-[#475569]">
               Kode ini unik untuk akun <strong>{userAuth.user.name}</strong>. Jangan mengubah kode saat membagikan.
             </p>
             <div className="pt-1">
@@ -96,30 +96,30 @@ export default function ReferralPage() {
             </div>
           </div>
 
-          <div className="rounded-2xl border border-[#EAE0D5] bg-[#FAF6F0] p-6 flex flex-col justify-between">
+          <div className="rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-6 flex flex-col justify-between">
             <div>
-              <div className="flex items-center gap-2 text-xs font-bold text-[#6C6259]">
-                <span className="w-8 h-8 rounded-xl bg-[#4B8C84] text-white flex items-center justify-center">
+              <div className="flex items-center gap-2 text-xs font-bold text-[#475569]">
+                <span className="w-8 h-8 rounded-xl bg-[#0284C7] text-white flex items-center justify-center">
                   <Users className="w-4 h-4" />
                 </span>
                 <span>Pendaftaran via kode Anda</span>
               </div>
-              <div className="text-4xl font-black text-[#D96B27] mt-3">{count}</div>
+              <div className="text-4xl font-black text-[#2563EB] mt-3">{count}</div>
             </div>
-            <p className="text-xs text-[#6C6259] mt-3 leading-relaxed">
+            <p className="text-xs text-[#64748B] mt-3 leading-relaxed">
               Jumlah akun pengguna yang berhasil terdaftar menggunakan kode referral ini.
             </p>
           </div>
         </div>
 
-        <div className="rounded-2xl border border-[#EAE0D5] bg-white p-6 space-y-4">
+        <div className="rounded-2xl border border-[#E2E8F0] bg-white p-6 space-y-4">
           <div className="flex items-start gap-3">
-            <div className="w-10 h-10 rounded-xl bg-[#D96B27] text-white flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-[#2563EB] text-white flex items-center justify-center shrink-0">
               <Share2 className="w-4 h-4" />
             </div>
             <div>
-              <h2 className="text-base font-extrabold text-[#221F1D]">Bagikan tautan pendaftaran</h2>
-              <p className="text-xs text-[#6C6259] mt-0.5">
+              <h2 className="text-base font-extrabold text-[#0F172A]">Bagikan tautan pendaftaran</h2>
+              <p className="text-xs text-[#64748B] mt-0.5">
                 Tautan ini akan mengisi kode referral secara otomatis pada formulir pendaftaran.
               </p>
             </div>
@@ -130,7 +130,7 @@ export default function ReferralPage() {
             readOnly
             value={shareUrl}
             onClick={(e) => e.target.select()}
-            className="w-full rounded-xl border border-[#DDD0C0] bg-[#FAF6F0] px-3.5 py-2.5 font-mono text-xs text-[#35302D] outline-none"
+            className="w-full rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] px-3.5 py-2.5 font-mono text-xs text-[#1E293B] outline-none"
           />
 
           <div className="flex flex-wrap gap-2.5">
@@ -149,13 +149,13 @@ export default function ReferralPage() {
           </div>
         </div>
 
-        <div className="rounded-2xl bg-gradient-to-r from-[#D96821] via-[#E1732B] to-[#C85919] text-white p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-warm">
+        <div className="rounded-2xl bg-gradient-to-r from-[#1D4ED8] via-[#2563EB] to-[#0284C7] text-white p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-warm">
           <div>
             <div className="text-base sm:text-lg font-extrabold">Siap merancang media ajar baru?</div>
             <p className="text-xs text-white/85 mt-0.5">Kembali ke wizard 5 langkah dan eksplorasi 36 jenis media.</p>
           </div>
           <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <Link to="/">
+            <Link to="/generator">
               <Button variant="white" icon={ArrowLeft}>
                 Kembali ke Generator
               </Button>

@@ -24,26 +24,26 @@ export default function HistoryModal({ open, onClose, history = [], onLoadItem, 
       {history.length === 0 ? (
         <div className="text-center py-12 space-y-2.5">
           <History className="w-10 h-10 text-[#C8B9A8] mx-auto" />
-          <div className="text-sm font-extrabold text-[#221F1D]">Belum ada riwayat prompt</div>
-          <p className="text-xs text-[#6C6259] max-w-sm mx-auto">
+          <div className="text-sm font-extrabold text-[#0F172A]">Belum ada riwayat prompt</div>
+          <p className="text-xs text-[#475569] max-w-sm mx-auto">
             Setiap kali Anda men-generate prompt di Langkah 5, hasilnya akan otomatis tercatat di sini agar mudah dipakai ulang.
           </p>
         </div>
       ) : (
         <div className="space-y-3">
           {history.map((item) => (
-            <div key={item.id} className="rounded-2xl border border-[#EAE0D5] bg-[#FAF6F0] p-4 space-y-2.5">
+            <div key={item.id} className="rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 space-y-2.5">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div className="space-y-1 min-w-0">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <Badge tone="orange">{item.mediaType}</Badge>
                     <Badge tone="blue">{item.targetAI}</Badge>
-                    <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#6C6259]">
+                    <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#475569]">
                       <Clock className="w-3 h-3" />
                       {item.timestamp}
                     </span>
                   </div>
-                  <div className="text-sm font-extrabold text-[#221F1D] truncate">
+                  <div className="text-sm font-extrabold text-[#0F172A] truncate">
                     {item.topik || item.mapel || 'Tanpa topik'}
                   </div>
                 </div>
@@ -73,7 +73,7 @@ export default function HistoryModal({ open, onClose, history = [], onLoadItem, 
                 </div>
               </div>
 
-              <pre className="rounded-xl bg-white border border-[#EAE0D5] p-2.5 text-[11px] text-[#35302D] font-mono whitespace-pre-wrap line-clamp-3 overflow-hidden">
+              <pre className="rounded-xl bg-white border border-[#E2E8F0] p-2.5 text-[11px] text-[#1E293B] font-mono whitespace-pre-wrap line-clamp-3 overflow-hidden">
                 {item.prompt}
               </pre>
             </div>

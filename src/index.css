@@ -5,8 +5,8 @@
 @layer base {
   body {
     font-family: 'Plus Jakarta Sans', Inter, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-    background-color: #faf6f0;
-    color: #221f1d;
+    background-color: #f6f9fd;
+    color: #0f172a;
   }
 
   ::-webkit-scrollbar {
@@ -15,80 +15,90 @@
   }
 
   ::-webkit-scrollbar-track {
-    background: #f4ece1;
+    background: #eef3fa;
     border-radius: 4px;
   }
 
   ::-webkit-scrollbar-thumb {
-    background: #d7c7b5;
+    background: #cbd5e1;
     border-radius: 4px;
   }
 
   ::-webkit-scrollbar-thumb:hover {
-    background: #beaa94;
+    background: #94a3b8;
   }
 }
 
+.bg-corporate-mesh,
 .bg-warm-mesh {
-  background-color: #faf6f0;
+  background-color: #f6f9fd;
   background-image:
-    radial-gradient(at 10% 8%, rgba(251, 236, 226, 0.85) 0, transparent 42%),
-    radial-gradient(at 92% 14%, rgba(244, 183, 63, 0.12) 0, transparent 36%),
-    radial-gradient(at 85% 88%, rgba(75, 140, 132, 0.09) 0, transparent 42%);
+    radial-gradient(at 8% 6%, rgba(219, 234, 254, 0.72) 0, transparent 42%),
+    radial-gradient(at 92% 10%, rgba(224, 242, 254, 0.85) 0, transparent 38%),
+    radial-gradient(at 85% 90%, rgba(207, 250, 254, 0.45) 0, transparent 42%);
 }
 
 .bg-hero-mesh {
-  background-color: #faf6f0;
+  background-color: #f6f9fd;
   background-image:
-    radial-gradient(at 14% 12%, rgba(251, 236, 226, 0.9) 0, transparent 44%),
-    radial-gradient(at 88% 18%, rgba(217, 107, 39, 0.08) 0, transparent 38%);
+    radial-gradient(at 15% 12%, rgba(219, 234, 254, 0.85) 0, transparent 46%),
+    radial-gradient(at 88% 18%, rgba(14, 165, 233, 0.12) 0, transparent 42%),
+    radial-gradient(at 50% 90%, rgba(37, 99, 235, 0.05) 0, transparent 50%);
 }
 
+.bg-corporate-band,
 .bg-peach-band {
-  background-color: #fbece2;
+  background-color: #eff6ff;
   background-image:
-    radial-gradient(at 85% 20%, rgba(255, 255, 255, 0.45) 0, transparent 45%),
-    radial-gradient(at 15% 80%, rgba(217, 107, 39, 0.06) 0, transparent 45%);
+    radial-gradient(at 88% 15%, rgba(255, 255, 255, 0.78) 0, transparent 48%),
+    radial-gradient(at 12% 85%, rgba(14, 165, 233, 0.08) 0, transparent 45%);
+}
+
+.bg-corporate-grid {
+  background-image:
+    linear-gradient(to right, rgba(37, 99, 235, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(37, 99, 235, 0.045) 1px, transparent 1px);
+  background-size: 28px 28px;
 }
 
 .ai-content h1 {
-  @apply text-2xl font-extrabold text-[#221F1D] mt-6 mb-3;
+  @apply text-2xl font-extrabold text-[#0F172A] mt-6 mb-3;
 }
 
 .ai-content h2 {
-  @apply text-xl font-bold text-[#35302D] mt-5 mb-2;
+  @apply text-xl font-bold text-[#1E293B] mt-5 mb-2;
 }
 
 .ai-content h3 {
-  @apply text-lg font-semibold text-[#6C6259] mt-4 mb-2;
+  @apply text-lg font-semibold text-[#475569] mt-4 mb-2;
 }
 
 .ai-content p {
-  @apply mb-4 leading-relaxed text-[#35302D];
+  @apply mb-4 leading-relaxed text-[#1E293B];
 }
 
 .ai-content ul {
-  @apply list-disc pl-6 mb-4 space-y-1 text-[#35302D];
+  @apply list-disc pl-6 mb-4 space-y-1 text-[#1E293B];
 }
 
 .ai-content ol {
-  @apply list-decimal pl-6 mb-4 space-y-1 text-[#35302D];
+  @apply list-decimal pl-6 mb-4 space-y-1 text-[#1E293B];
 }
 
 .ai-content strong {
-  @apply font-bold text-[#221F1D];
+  @apply font-bold text-[#0F172A];
 }
 
 .ai-content blockquote {
-  @apply border-l-4 border-[#D96B27] bg-[#FBECE2]/60 px-4 py-2 rounded-r-xl italic text-[#6C6259] my-4;
+  @apply border-l-4 border-[#2563EB] bg-[#EFF6FF]/75 px-4 py-2 rounded-r-xl italic text-[#475569] my-4;
 }
 
 .ai-content pre {
-  @apply bg-[#221F1D] text-[#FAF6F0] rounded-xl p-4 overflow-x-auto text-xs font-mono my-4;
+  @apply bg-[#0F172A] text-[#F8FAFC] rounded-xl p-4 overflow-x-auto text-xs font-mono my-4;
 }
 
 .ai-content code {
-  @apply bg-[#F4ECE1] text-[#9A4716] px-1.5 py-0.5 rounded font-mono text-xs;
+  @apply bg-[#EFF6FF] text-[#1D4ED8] px-1.5 py-0.5 rounded font-mono text-xs;
 }
 
 .ai-content pre code {

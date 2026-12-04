@@ -10,10 +10,227 @@ function onOpen() {
       .addItem('1. Siapkan 8 Sheet & Folder Drive', 'setupDatabase')
       .addItem('2. Import MIGRATION_BUNDLE.json dari Drive', 'importDatabaseFromDriveJson')
       .addItem('3. Cek Status & Integritas Data', 'verifyDatabaseStatus')
+      .addItem('4. Update Struktur & Kolom Database', 'upgradeDatabaseSchema')
       .addToUi();
   } catch (e) {
     // Abaikan jika dijalankan di luar Spreadsheet UI
   }
+}
+
+function checkDatabaseSchemaSyncStatus(forceFresh) {
+  var cacheKey = 'edu_schema_sync_v2';
+  if (!forceFresh) {
+    var cached = getCachedJson(cacheKey);
+    if (cached) return cached;
+  }
+
+  var ss = getSpreadsheet();
+  var map = getSheetMap(ss);
+  var names = Object.keys(SHEET_SCHEMAS);
+  var missingBySheet = {};
+  var outdatedCount = 0;
+
+  for (var i = 0; i < names.length; i++) {
+    var sheetName = names[i];
+    var expected = SHEET_SCHEMAS[sheetName];
+    var sheet = map[sheetName];
+    if (!sheet) {
+      missingBySheet[sheetName] = expected.slice();
+      outdatedCount++;
+      continue;
+    }
+    var lastCol = sheet.getLastColumn();
+    if (lastCol < 1 || sheet.getLastRow() < 1) {
+      missingBySheet[sheetName] = expected.slice();
+      outdatedCount++;
+      continue;
+    }
+    var currentHeaders = sheet.getRange(1, 1, 1, lastCol).getValues()[0].map(function (h) {
+      return String(h || '').trim();
+    });
+    var missing = [];
+    for (var j = 0; j < expected.length; j++) {
+      if (currentHeaders.indexOf(expected[j]) === -1) {
+        missing.push(expected[j]);
+      }
+    }
+    if (missing.length > 0 || currentHeaders.length !== expected.length) {
+      missingBySheet[sheetName] = missing;
+      outdatedCount++;
+    }
+  }
+
+  var result = {
+    needsUpgrade: outdatedCount > 0,
+    outdatedCount: outdatedCount,
+    missingBySheet: missingBySheet
+  };
+  setCachedJson(cacheKey, result, 600);
+  return result;
+}
+
+function upgradeDatabaseSchema() {
+  return withDbLock(function () {
+    var ss = getSpreadsheet();
+    _MEM_SHEET_MAP = null;
+    var map = getSheetMap(ss);
+    var names = Object.keys(SHEET_SCHEMAS);
+    var summary = {};
+
+    for (var i = 0; i < names.length; i++) {
+      var sheetName = names[i];
+      var targetHeaders = SHEET_SCHEMAS[sheetName];
+      var sheet = map[sheetName];
+
+      if (!sheet) {
+        createSchemaSheet(ss, sheetName);
+        summary[sheetName] = { action: 'created', addedColumns: targetHeaders.slice(), rows: 0 };
+        continue;
+      }
+
+      var lastRow = sheet.getLastRow();
+      var lastCol = Math.max(1, sheet.getLastColumn());
+      if (lastRow === 0) {
+        var hr = sheet.getRange(1, 1, 1, targetHeaders.length);
+        hr.setNumberFormat('@');
+        hr.setValues([targetHeaders]);
+        hr.setFontWeight('bold');
+        hr.setBackground('#dbeafe');
+        sheet.setFrozenRows(1);
+        summary[sheetName] = { action: 'initialized_headers', addedColumns: targetHeaders.slice(), rows: 0 };
+        continue;
+      }
+
+      var rawHeaderRow = sheet.getRange(1, 1, 1, lastCol).getValues()[0];
+      var currentHeaders = [];
+      for (var c = 0; c < rawHeaderRow.length; c++) {
+        currentHeaders.push(String(rawHeaderRow[c] || '').trim());
+      }
+
+      var addedColumns = [];
+      for (var t = 0; t < targetHeaders.length; t++) {
+        if (currentHeaders.indexOf(targetHeaders[t]) === -1) {
+          addedColumns.push(targetHeaders[t]);
+        }
+      }
+
+      var needsRewrite = addedColumns.length > 0 || currentHeaders.length !== targetHeaders.length;
+      if (!needsRewrite) {
+        for (var k = 0; k < targetHeaders.length; k++) {
+          if (currentHeaders[k] !== targetHeaders[k]) {
+            needsRewrite = true;
+            break;
+          }
+        }
+      }
+
+      if (needsRewrite) {
+        var rowCount = Math.max(0, lastRow - 1);
+        var migratedMatrix = [targetHeaders];
+
+        if (rowCount > 0) {
+          var existingValues = sheet.getRange(2, 1, rowCount, lastCol).getValues();
+          var colIndexMap = {};
+          for (var ch = 0; ch < currentHeaders.length; ch++) {
+            if (currentHeaders[ch]) {
+              colIndexMap[currentHeaders[ch]] = ch;
+            }
+          }
+          for (var r = 0; r < existingValues.length; r++) {
+            var oldRow = existingValues[r];
+            var outRow = new Array(targetHeaders.length);
+            for (var th = 0; th < targetHeaders.length; th++) {
+              var oldIdx = colIndexMap[targetHeaders[th]];
+              if (oldIdx !== undefined && oldIdx < oldRow.length) {
+                outRow[th] = sanitizeSheetCell(unsanitizeCell(oldRow[oldIdx]));
+              } else {
+                outRow[th] = '';
+              }
+            }
+            migratedMatrix.push(outRow);
+          }
+        }
+
+        if (lastCol > targetHeaders.length) {
+          sheet.deleteColumns(targetHeaders.length + 1, lastCol - targetHeaders.length);
+        }
+        var fullRange = sheet.getRange(1, 1, migratedMatrix.length, targetHeaders.length);
+        fullRange.setNumberFormat('@');
+        fullRange.setValues(migratedMatrix);
+        var headerRange = sheet.getRange(1, 1, 1, targetHeaders.length);
+        headerRange.setFontWeight('bold');
+        headerRange.setBackground('#dbeafe');
+        sheet.setFrozenRows(1);
+        summary[sheetName] = { action: 'migrated', addedColumns: addedColumns, rows: rowCount };
+      } else {
+        summary[sheetName] = { action: 'up_to_date', addedColumns: [], rows: Math.max(0, lastRow - 1) };
+      }
+    }
+
+    SpreadsheetApp.flush();
+    invalidateAllSheetCaches();
+    removeCachedKey('edu_schema_sync_v2');
+
+    // Migrasikan setting legacy user_device_limit_<id> di app_settings ke kolom users.max_devices
+    var migratedDeviceOverrides = 0;
+    var settingsRows = dbReadAll('app_settings', { bypassCache: true });
+    var usersRows = dbReadAll('users', { bypassCache: true });
+    var userById = {};
+    for (var u = 0; u < usersRows.length; u++) {
+      userById[String(usersRows[u].id)] = usersRows[u];
+    }
+
+    var legacyKeysToRemove = [];
+    for (var s = 0; s < settingsRows.length; s++) {
+      var key = String(settingsRows[s].setting_key || '');
+      if (key.indexOf('user_device_limit_') === 0) {
+        var uidStr = key.replace('user_device_limit_', '');
+        var userObj = userById[uidStr];
+        var val = String(settingsRows[s].setting_value || '').trim();
+        if (userObj && val !== '' && String(userObj.max_devices || '').trim() === '') {
+          dbUpdateRowByIndex('users', userObj._rowIndex, function (row) {
+            row.max_devices = String(normalizeDeviceLimit(val, 1));
+            return row;
+          });
+          migratedDeviceOverrides++;
+        }
+        legacyKeysToRemove.push(key);
+      }
+    }
+
+    if (legacyKeysToRemove.length > 0) {
+      dbDeleteWhere('app_settings', function (row) {
+        return legacyKeysToRemove.indexOf(String(row.setting_key || '')) !== -1;
+      });
+    }
+
+    if (!getAppSetting('max_devices_per_user', '')) {
+      saveAppSetting('max_devices_per_user', String(CONFIG_DEFAULTS.MAX_DEVICES_PER_USER));
+    }
+
+    invalidateAllSheetCaches();
+    removeCachedKey('edu_schema_sync_v2');
+    Logger.log('=== UPDATE STRUKTUR DATABASE SELESAI ===');
+    Logger.log(JSON.stringify(summary));
+
+    try {
+      var ui = SpreadsheetApp.getUi();
+      ui.alert(
+        'Update Database Selesai',
+        'Struktur 8 sheet berhasil disinkronkan dengan aman (termasuk kolom users.max_devices, users.expires_at, dan access_codes).\nOverride device dimigrasi: ' +
+          migratedDeviceOverrides,
+        ui.ButtonSet.OK
+      );
+    } catch (e) {
+      // Abaikan jika bukan konteks Spreadsheet UI
+    }
+
+    return {
+      sheets: summary,
+      migratedDeviceOverrides: migratedDeviceOverrides,
+      schemaVersion: '2026.12'
+    };
+  });
 }
 
 function setupDatabase() {

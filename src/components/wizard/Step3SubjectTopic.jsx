@@ -46,15 +46,15 @@ export default function Step3SubjectTopic({ state, updateState, onBack, onNext }
 
   return (
     <Card animate className="p-5 sm:p-7 space-y-6">
-      <div className="border-b border-[#EFE4D8] pb-4">
-        <div className="inline-flex items-center gap-1.5 rounded-full bg-[#FBECE2] border border-[#F0CEB9] px-3 py-1 text-xs font-extrabold text-[#9A4716]">
-          {isGameBebas ? <Sparkles className="w-3.5 h-3.5 text-[#D96B27]" /> : <BookOpenCheck className="w-3.5 h-3.5 text-[#D96B27]" />}
+      <div className="border-b border-[#E2E8F0] pb-4">
+        <div className="inline-flex items-center gap-1.5 rounded-full bg-[#EFF6FF] border border-[#BFDBFE] px-3 py-1 text-xs font-extrabold text-[#1E40AF]">
+          {isGameBebas ? <Sparkles className="w-3.5 h-3.5 text-[#2563EB]" /> : <BookOpenCheck className="w-3.5 h-3.5 text-[#2563EB]" />}
           Langkah 3 dari 5 · {isGameBebas ? 'Tema Permainan Kelas' : 'Mata Pelajaran & Tujuan'}
         </div>
-        <h2 className="text-xl sm:text-2xl font-black text-[#221F1D] mt-2">
+        <h2 className="text-xl sm:text-2xl font-black text-[#0F172A] mt-2">
           {isGameBebas ? 'Apa tema atau momen kegiatannya?' : 'Lengkapi Topik & Tujuan Pembelajaran'}
         </h2>
-        <p className="text-sm text-[#6C6259] mt-0.5">
+        <p className="text-sm text-[#475569] mt-0.5">
           {isGameBebas
             ? 'Masukkan tema acara atau pilih saran cepat agar nuansa permainan sesuai suasana kelas.'
             : 'Semakin spesifik topik dan tujuan pembelajaran, semakin presisi prompt yang dihasilkan.'}
@@ -71,9 +71,9 @@ export default function Step3SubjectTopic({ state, updateState, onBack, onNext }
             placeholder="Contoh: Ice Breaker Awal Pelajaran, Class Meeting, Lomba 17 Agustusan..."
           />
 
-          <div className="rounded-2xl border border-[#F0CEB9] bg-[#FBECE2]/55 p-4 space-y-2.5">
-            <div className="flex items-center gap-1.5 text-xs font-extrabold text-[#9A4716]">
-              <Lightbulb className="w-4 h-4 text-[#DF9D23]" />
+          <div className="rounded-2xl border border-[#BFDBFE] bg-[#EFF6FF]/55 p-4 space-y-2.5">
+            <div className="flex items-center gap-1.5 text-xs font-extrabold text-[#1E40AF]">
+              <Lightbulb className="w-4 h-4 text-[#D97706]" />
               Ide Tema Siap Pakai
             </div>
             <div className="flex flex-wrap gap-2">
@@ -86,8 +86,8 @@ export default function Step3SubjectTopic({ state, updateState, onBack, onNext }
                     onClick={() => updateState({ temaAcara: item })}
                     className={`rounded-xl border px-3 py-1.5 text-xs font-bold transition-all ${
                       active
-                        ? 'bg-[#D96B27] text-white border-[#D96B27]'
-                        : 'bg-white text-[#35302D] border-[#EAE0D5] hover:border-[#D96B27]'
+                        ? 'bg-[#2563EB] text-white border-[#2563EB]'
+                        : 'bg-white text-[#1E293B] border-[#E2E8F0] hover:border-[#2563EB]'
                     }`}
                   >
                     {item}
@@ -113,8 +113,8 @@ export default function Step3SubjectTopic({ state, updateState, onBack, onNext }
                     onClick={() => updateState({ mapel: mp })}
                     className={`rounded-xl border px-3.5 py-2 text-xs font-extrabold transition-all ${
                       active
-                        ? 'bg-[#D96B27] text-white border-transparent shadow-glow'
-                        : 'bg-[#FAF6F0] text-[#35302D] border-[#EAE0D5] hover:border-[#D96B27]/60 hover:bg-[#FBECE2]'
+                        ? 'bg-[#2563EB] text-white border-transparent shadow-glow'
+                        : 'bg-[#F8FAFC] text-[#1E293B] border-[#E2E8F0] hover:border-[#2563EB]/60 hover:bg-[#EFF6FF]'
                     }`}
                   >
                     {mp}
@@ -149,14 +149,14 @@ export default function Step3SubjectTopic({ state, updateState, onBack, onNext }
             />
 
             {refTopics.length > 0 ? (
-              <div className="rounded-2xl border border-[#F0D3BF] bg-[#FBECE2]/65 p-4 space-y-3">
+              <div className="rounded-2xl border border-[#BFDBFE] bg-[#EFF6FF]/65 p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <button
                     type="button"
                     onClick={() => setShowRefs((prev) => !prev)}
-                    className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#9A4716]"
+                    className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#1E40AF]"
                   >
-                    <Lightbulb className="w-4 h-4 text-[#D96B27]" />
+                    <Lightbulb className="w-4 h-4 text-[#2563EB]" />
                     Referensi Materi Siap Pilih ({state.mapel})
                     {showRefs ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
                   </button>
@@ -166,7 +166,7 @@ export default function Step3SubjectTopic({ state, updateState, onBack, onNext }
                       href="https://kurikulum.kemdikbud.go.id/"
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 text-[#9A4716] hover:underline"
+                      className="inline-flex items-center gap-1 text-[#1E40AF] hover:underline"
                     >
                       Kurikulum Merdeka
                       <ExternalLink className="w-3 h-3" />
@@ -175,7 +175,7 @@ export default function Step3SubjectTopic({ state, updateState, onBack, onNext }
                       href={scholarSearchUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 text-[#9A4716] hover:underline"
+                      className="inline-flex items-center gap-1 text-[#1E40AF] hover:underline"
                     >
                       Google Scholar
                       <ExternalLink className="w-3 h-3" />
@@ -194,8 +194,8 @@ export default function Step3SubjectTopic({ state, updateState, onBack, onNext }
                           onClick={() => updateState({ topik: topic })}
                           className={`rounded-xl border px-3 py-1.5 text-xs font-semibold text-left transition-all ${
                             active
-                              ? 'bg-[#D96B27] text-white border-[#D96B27]'
-                              : 'bg-white text-[#35302D] border-[#EBD1BE] hover:border-[#D96B27]'
+                              ? 'bg-[#2563EB] text-white border-[#2563EB]'
+                              : 'bg-white text-[#1E293B] border-[#EBD1BE] hover:border-[#2563EB]'
                           }`}
                         >
                           {topic}
@@ -219,7 +219,7 @@ export default function Step3SubjectTopic({ state, updateState, onBack, onNext }
         </div>
       )}
 
-      <div className="pt-3 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-3 border-t border-[#EFE4D8]">
+      <div className="pt-3 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-3 border-t border-[#E2E8F0]">
         <Button variant="light" icon={ArrowLeft} onClick={onBack}>
           Kembali ke Jenjang
         </Button>

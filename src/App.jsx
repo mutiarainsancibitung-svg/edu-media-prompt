@@ -7,8 +7,8 @@ import { BrandingProvider, useBranding } from './context/BrandingContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import ToastContainer from './components/ui/ToastContainer';
 
-import LoginPage from './pages/LoginPage';
-import RegisterPage from './pages/RegisterPage';
+import FrontDashboardPage from './pages/FrontDashboardPage';
+import UserAuthSplitPage from './pages/UserAuthSplitPage';
 import ForgotPasswordPage from './pages/ForgotPasswordPage';
 import ResetPasswordPage from './pages/ResetPasswordPage';
 import ChangePasswordPage from './pages/ChangePasswordPage';
@@ -22,8 +22,8 @@ import AdminSettingsPage from './pages/admin/AdminSettingsPage';
 
 function FullscreenLoader({ label = 'Memuat aplikasi...' }) {
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center bg-[#FAF6F0] bg-warm-mesh gap-3 text-[#6C6259]">
-      <div className="w-11 h-11 rounded-2xl bg-white border border-[#EAE0D5] shadow-soft flex items-center justify-center text-[#D96B27]">
+    <div className="min-h-screen flex flex-col items-center justify-center bg-[#F6F9FD] bg-corporate-mesh gap-3 text-[#475569]">
+      <div className="w-11 h-11 rounded-2xl bg-white border border-[#DCE6F3] shadow-soft flex items-center justify-center text-[#2563EB]">
         <Loader2 className="w-5 h-5 animate-spin" />
       </div>
       <div className="text-xs font-bold tracking-wide">{label}</div>
@@ -45,7 +45,7 @@ function GuestOnlyUser({ children }) {
   const { userAuth } = useAuth();
   if (userAuth.loading) return <FullscreenLoader label="Memuat portal..." />;
   if (userAuth.user) {
-    return <Navigate to={userAuth.user.mustChangePassword ? '/change-password' : '/'} replace />;
+    return <Navigate to={userAuth.user.mustChangePassword ? '/change-password' : '/generator'} replace />;
   }
   return children;
 }
@@ -73,11 +73,15 @@ function GuestOnlyAdmin({ children }) {
 function AppRoutes() {
   return (
     <Routes>
+      {/* Dashboard Depan Sebelum Masuk Akun */}
+      <Route path="/" element={<FrontDashboardPage />} />
+
+      {/* Portal Autentikasi Sliding Split */}
       <Route
         path="/login"
         element={
           <GuestOnlyUser>
-            <LoginPage />
+            <UserAuthSplitPage />
           </GuestOnlyUser>
         }
       />
@@ -85,7 +89,7 @@ function AppRoutes() {
         path="/register"
         element={
           <GuestOnlyUser>
-            <RegisterPage />
+            <UserAuthSplitPage />
           </GuestOnlyUser>
         }
       />
@@ -108,7 +112,7 @@ function AppRoutes() {
         }
       />
       <Route
-        path="/"
+        path="/generator"
         element={
           <RequireUser>
             <GeneratorPage />

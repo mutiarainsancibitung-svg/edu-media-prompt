@@ -62,7 +62,7 @@ export function Stage4Storyboard({ state, updateState }) {
       </div>
 
       {state.storyboardDuration === 'custom' ? (
-        <div className="grid grid-cols-2 gap-4 rounded-xl border border-[#EAE0D5] bg-[#FAF6F0] p-3.5">
+        <div className="grid grid-cols-2 gap-4 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3.5">
           <InputField
             label="Menit (0–120)"
             type="number"
@@ -116,9 +116,9 @@ export function Stage4Storyboard({ state, updateState }) {
         </SelectField>
       </div>
 
-      <div className="rounded-2xl border border-[#EAE0D5] p-4 space-y-4 bg-[#FAF6F0]">
-        <div className="flex items-center gap-2 text-xs font-extrabold text-[#221F1D]">
-          <Clapperboard className="w-4 h-4 text-[#D96B27]" />
+      <div className="rounded-2xl border border-[#E2E8F0] p-4 space-y-4 bg-[#F8FAFC]">
+        <div className="flex items-center gap-2 text-xs font-extrabold text-[#0F172A]">
+          <Clapperboard className="w-4 h-4 text-[#2563EB]" />
           Kontinuitas Karakter &amp; Lokasi
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -292,8 +292,8 @@ export function Stage4Storybook({ state, updateState }) {
           />
         </div>
       ) : (
-        <div className="flex items-center gap-2 text-xs text-[#6C6259]">
-          <BookMarked className="w-4 h-4 text-[#4B8C84] shrink-0" />
+        <div className="flex items-center gap-2 text-xs text-[#475569]">
+          <BookMarked className="w-4 h-4 text-[#0284C7] shrink-0" />
           <span>Lembar referensi karakter akan otomatis dibuat terlebih dahulu agar penampilan tokoh konsisten di tiap halaman.</span>
         </div>
       )}

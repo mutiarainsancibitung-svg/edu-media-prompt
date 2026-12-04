@@ -20,10 +20,10 @@ export default function ConfirmModal({
       title={title}
       icon={AlertTriangle}
       maxWidth="max-w-md"
-      headerClass="bg-[#FBECE2] border-b border-[#F0CEB9] text-[#221F1D]"
+      headerClass="bg-[#EFF6FF] border-b border-[#BFDBFE] text-[#0F172A]"
     >
       <div className="space-y-5">
-        <p className="text-sm text-[#6C6259] leading-relaxed">{message}</p>
+        <p className="text-sm text-[#475569] leading-relaxed">{message}</p>
         <div className="flex items-center justify-end gap-2.5">
           <Button variant="light" onClick={onClose} disabled={loading}>
             Batal

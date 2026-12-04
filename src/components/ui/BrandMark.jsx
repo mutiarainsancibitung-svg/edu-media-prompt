@@ -15,7 +15,7 @@ export default function BrandMark({ size = 'md', showTagline = true, className =
     <div className={`flex items-center gap-2.5 ${className}`}>
       {branding.appLogoUrl ? (
         <div
-          className={`${boxSizes[size] || boxSizes.md} bg-white border border-[#EAE0D5] p-1 shadow-xs flex items-center justify-center overflow-hidden shrink-0`}
+          className={`${boxSizes[size] || boxSizes.md} bg-white border border-[#DCE6F3] p-1 shadow-xs flex items-center justify-center overflow-hidden shrink-0`}
         >
           <img
             src={branding.appLogoUrl}
@@ -25,17 +25,17 @@ export default function BrandMark({ size = 'md', showTagline = true, className =
         </div>
       ) : (
         <div
-          className={`${boxSizes[size] || boxSizes.md} bg-[#D96B27] text-white font-black shadow-glow flex items-center justify-center shrink-0`}
+          className={`${boxSizes[size] || boxSizes.md} bg-gradient-to-br from-[#2563EB] to-[#0284C7] text-white font-black shadow-glow flex items-center justify-center shrink-0`}
         >
           {initial}
         </div>
       )}
       <div className="min-w-0">
-        <div className="font-extrabold text-[#221F1D] tracking-tight text-base sm:text-lg leading-tight truncate">
+        <div className="font-extrabold text-[#0F172A] tracking-tight text-base sm:text-lg leading-tight truncate">
           {branding.appName}
         </div>
         {showTagline && branding.appTagline ? (
-          <div className="text-[11px] font-semibold text-[#786D63] truncate">{branding.appTagline}</div>
+          <div className="text-[11px] font-semibold text-[#64748B] truncate">{branding.appTagline}</div>
         ) : null}
       </div>
     </div>

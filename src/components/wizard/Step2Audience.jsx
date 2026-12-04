@@ -32,16 +32,16 @@ export default function Step2Audience({ state, updateState, onBack, onNext }) {
 
   return (
     <Card animate className="p-5 sm:p-7 space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#EFE4D8] pb-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#E2E8F0] pb-4">
         <div>
-          <div className="inline-flex items-center gap-1.5 rounded-full bg-[#FBECE2] border border-[#F0CEB9] px-3 py-1 text-xs font-extrabold text-[#9A4716]">
-            {isGameBebas ? <Users className="w-3.5 h-3.5 text-[#D96B27]" /> : <GraduationCap className="w-3.5 h-3.5 text-[#D96B27]" />}
+          <div className="inline-flex items-center gap-1.5 rounded-full bg-[#EFF6FF] border border-[#BFDBFE] px-3 py-1 text-xs font-extrabold text-[#1E40AF]">
+            {isGameBebas ? <Users className="w-3.5 h-3.5 text-[#2563EB]" /> : <GraduationCap className="w-3.5 h-3.5 text-[#2563EB]" />}
             Langkah 2 dari 5 · {isGameBebas ? 'Rentang Usia Peserta' : 'Jenjang & Target Audiens'}
           </div>
-          <h2 className="text-xl sm:text-2xl font-black text-[#221F1D] mt-2">
+          <h2 className="text-xl sm:text-2xl font-black text-[#0F172A] mt-2">
             {isGameBebas ? 'Siapa peserta permainan ini?' : 'Tentukan Jenjang & Kelas Sasaran'}
           </h2>
-          <p className="text-sm text-[#6C6259] mt-0.5">
+          <p className="text-sm text-[#475569] mt-0.5">
             {isGameBebas
               ? 'Pemilihan rentang usia menentukan bahasa, gaya tantangan, dan tingkat kerumitan aturan main.'
               : 'Menyesuaikan tingkat kognitif, kosakata, serta capaian fase Kurikulum Merdeka atau Pendidikan Tinggi.'}
@@ -68,8 +68,8 @@ export default function Step2Audience({ state, updateState, onBack, onNext }) {
                   onClick={() => updateState({ rentangUsia: item.id })}
                   className={`rounded-2xl border p-4 text-left transition-all ${
                     active
-                      ? 'bg-[#FBECE2] border-[#D96B27] ring-2 ring-[#D96B27]/20 text-[#221F1D]'
-                      : 'bg-white border-[#EAE0D5] hover:border-[#D96B27]/60 text-[#35302D]'
+                      ? 'bg-[#EFF6FF] border-[#2563EB] ring-2 ring-[#2563EB]/20 text-[#0F172A]'
+                      : 'bg-white border-[#E2E8F0] hover:border-[#2563EB]/60 text-[#1E293B]'
                   }`}
                 >
                   <div className="text-sm font-extrabold">{item.label}</div>
@@ -92,8 +92,8 @@ export default function Step2Audience({ state, updateState, onBack, onNext }) {
                     onClick={() => handleSelectKategori(kat)}
                     className={`rounded-xl border px-3 py-2.5 text-xs font-extrabold text-center transition-all ${
                       active
-                        ? 'bg-[#D96B27] text-white border-transparent shadow-glow'
-                        : 'bg-[#FAF6F0] hover:bg-[#FBECE2] text-[#35302D] border-[#EAE0D5]'
+                        ? 'bg-[#2563EB] text-white border-transparent shadow-glow'
+                        : 'bg-[#F8FAFC] hover:bg-[#EFF6FF] text-[#1E293B] border-[#E2E8F0]'
                     }`}
                   >
                     {kat}
@@ -116,8 +116,8 @@ export default function Step2Audience({ state, updateState, onBack, onNext }) {
                       onClick={() => updateState({ programPerguruanTinggi: prog })}
                       className={`rounded-xl border px-3 py-2 text-xs font-bold text-left transition-all ${
                         active
-                          ? 'bg-[#FBECE2] border-[#D96B27] text-[#9A4716] ring-2 ring-[#D96B27]/15'
-                          : 'bg-white border-[#EAE0D5] hover:border-[#D96B27]/50 text-[#35302D]'
+                          ? 'bg-[#EFF6FF] border-[#2563EB] text-[#1E40AF] ring-2 ring-[#2563EB]/15'
+                          : 'bg-white border-[#E2E8F0] hover:border-[#2563EB]/50 text-[#1E293B]'
                       }`}
                     >
                       {prog}
@@ -142,8 +142,8 @@ export default function Step2Audience({ state, updateState, onBack, onNext }) {
                     onClick={() => updateState({ jenjang: cls })}
                     className={`rounded-xl border px-4 py-2 text-xs font-extrabold transition-all ${
                       active
-                        ? 'bg-[#221F1D] text-white border-[#221F1D] shadow-xs'
-                        : 'bg-white text-[#35302D] border-[#EAE0D5] hover:border-[#D96B27]/50 hover:bg-[#FAF6F0]'
+                        ? 'bg-[#0F172A] text-white border-[#0F172A] shadow-xs'
+                        : 'bg-white text-[#1E293B] border-[#E2E8F0] hover:border-[#2563EB]/50 hover:bg-[#F8FAFC]'
                     }`}
                   >
                     {cls}
@@ -153,17 +153,17 @@ export default function Step2Audience({ state, updateState, onBack, onNext }) {
             </div>
           </div>
 
-          <div className="rounded-2xl border border-[#EAE0D5] bg-[#FAF6F0] p-4 space-y-4">
+          <div className="rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 space-y-4">
             <label className="flex items-center justify-between gap-3 cursor-pointer">
               <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-[#4B8C84] text-white flex items-center justify-center shrink-0">
+                <div className="w-9 h-9 rounded-xl bg-[#0284C7] text-white flex items-center justify-center shrink-0">
                   <Accessibility className="w-5 h-5" />
                 </div>
                 <div>
-                  <div className="text-sm font-extrabold text-[#221F1D]">
+                  <div className="text-sm font-extrabold text-[#0F172A]">
                     Pendekatan Pendidikan Khusus / Inklusi (SLB)
                   </div>
-                  <div className="text-xs text-[#6C6259]">
+                  <div className="text-xs text-[#475569]">
                     Aktifkan bila materi ditujukan untuk peserta didik berkebutuhan khusus.
                   </div>
                 </div>
@@ -177,7 +177,7 @@ export default function Step2Audience({ state, updateState, onBack, onNext }) {
                     kekhususanSLB: e.target.checked ? state.kekhususanSLB || SLB_DATA[0].id : '',
                   })
                 }
-                className="w-5 h-5 rounded accent-[#D96B27] cursor-pointer"
+                className="w-5 h-5 rounded accent-[#2563EB] cursor-pointer"
               />
             </label>
 
@@ -193,20 +193,20 @@ export default function Step2Audience({ state, updateState, onBack, onNext }) {
                       onClick={() => updateState({ kekhususanSLB: item.id })}
                       className={`flex items-center gap-3 rounded-xl border p-3 text-left transition-all ${
                         active
-                          ? 'bg-white border-[#4B8C84] ring-2 ring-[#4B8C84]/20 text-[#221F1D]'
-                          : 'bg-white/80 border-[#EAE0D5] hover:border-[#4B8C84] text-[#35302D]'
+                          ? 'bg-white border-[#0284C7] ring-2 ring-[#0284C7]/20 text-[#0F172A]'
+                          : 'bg-white/80 border-[#E2E8F0] hover:border-[#0284C7] text-[#1E293B]'
                       }`}
                     >
                       <div
                         className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
-                          active ? 'bg-[#4B8C84] text-white' : 'bg-[#F4ECE1] text-[#6C6259]'
+                          active ? 'bg-[#0284C7] text-white' : 'bg-[#F1F5F9] text-[#475569]'
                         }`}
                       >
                         <Icon className="w-4 h-4" />
                       </div>
                       <div className="min-w-0">
                         <div className="text-xs font-extrabold truncate">{item.label}</div>
-                        <div className="text-[11px] text-[#6C6259] truncate">{item.desc}</div>
+                        <div className="text-[11px] text-[#475569] truncate">{item.desc}</div>
                       </div>
                     </button>
                   );
@@ -217,7 +217,7 @@ export default function Step2Audience({ state, updateState, onBack, onNext }) {
         </div>
       )}
 
-      <div className="pt-3 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-3 border-t border-[#EFE4D8]">
+      <div className="pt-3 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-3 border-t border-[#E2E8F0]">
         <Button variant="light" icon={ArrowLeft} onClick={onBack}>
           Kembali ke Menu
         </Button>

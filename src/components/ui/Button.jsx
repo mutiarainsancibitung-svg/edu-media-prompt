@@ -4,23 +4,23 @@ import { Loader2 } from 'lucide-react';
 
 const VARIANTS = {
   primary:
-    'bg-[#D96B27] hover:bg-[#C05A1B] text-white shadow-glow border-transparent',
+    'bg-[#2563EB] hover:bg-[#1D4ED8] text-white shadow-glow border-transparent',
   emerald:
-    'bg-[#4B8C84] hover:bg-[#3C726B] text-white shadow-sm border-transparent',
+    'bg-[#0284C7] hover:bg-[#0369A1] text-white shadow-sm border-transparent',
   dark:
-    'bg-[#221F1D] hover:bg-[#35302D] text-white border-transparent shadow-sm',
+    'bg-[#0F172A] hover:bg-[#1E293B] text-white border-transparent shadow-sm',
   light:
-    'bg-white hover:bg-[#FDF3EC] text-[#221F1D] border-[#E4D7C8] shadow-xs',
+    'bg-white hover:bg-[#F8FAFC] text-[#0F172A] border-[#CBD5E1] shadow-xs',
   outline:
-    'bg-white hover:bg-[#FBECE2] text-[#9A4716] border-[#D8A583] shadow-xs',
+    'bg-white hover:bg-[#EFF6FF] text-[#1D4ED8] border-[#93C5FD] shadow-xs',
   soft:
-    'bg-[#FBECE2] hover:bg-[#F6DCCB] text-[#9A4716] border-[#F0CEB9]',
+    'bg-[#EFF6FF] hover:bg-[#DBEAFE] text-[#1D4ED8] border-[#BFDBFE]',
   white:
-    'bg-white hover:bg-[#FAF6F0] text-[#9A4716] border-transparent shadow-sm',
+    'bg-white hover:bg-[#F8FAFC] text-[#1D4ED8] border-transparent shadow-sm',
   danger:
     'bg-rose-50 hover:bg-rose-100 text-rose-700 border-rose-200',
   ghost:
-    'bg-transparent hover:bg-[#F4ECE1] text-[#6C6259] border-transparent',
+    'bg-transparent hover:bg-[#F1F5F9] text-[#475569] border-transparent',
 };
 
 const SIZES = {
@@ -49,7 +49,7 @@ export default function Button({
       type={type}
       disabled={isDisabled}
       whileTap={isDisabled ? undefined : { scale: 0.98 }}
-      className={`inline-flex items-center justify-center font-bold border transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D96B27] focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap ${
+      className={`inline-flex items-center justify-center font-bold border transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap ${
         VARIANTS[variant] || VARIANTS.primary
       } ${SIZES[size] || SIZES.md} ${fullWidth ? 'w-full' : ''} ${className}`}
       {...props}

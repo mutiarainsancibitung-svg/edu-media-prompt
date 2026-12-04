@@ -56,8 +56,8 @@ export function ChipSelectGroup({ label, value, options = [], onChange, required
               onClick={() => onChange(itemValue)}
               className={`rounded-xl border px-3.5 py-2 text-xs font-bold transition-all text-left ${
                 active
-                  ? 'bg-[#D96B27] text-white border-transparent shadow-glow'
-                  : 'bg-[#FAF6F0] text-[#35302D] border-[#EAE0D5] hover:border-[#D96B27]/60 hover:bg-[#FBECE2]'
+                  ? 'bg-[#2563EB] text-white border-transparent shadow-glow'
+                  : 'bg-[#F8FAFC] text-[#1E293B] border-[#E2E8F0] hover:border-[#2563EB]/60 hover:bg-[#EFF6FF]'
               }`}
             >
               {itemLabel}
@@ -71,25 +71,25 @@ export function ChipSelectGroup({ label, value, options = [], onChange, required
 
 export function FeatureToggleRow({ title, description, checked, onChange, icon: Icon = Sparkles }) {
   return (
-    <label className="flex items-start justify-between gap-3 rounded-xl border border-[#EAE0D5] bg-[#FAF6F0] hover:bg-[#FDF3EC] p-3.5 cursor-pointer transition-colors">
+    <label className="flex items-start justify-between gap-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] hover:bg-[#FDF3EC] p-3.5 cursor-pointer transition-colors">
       <div className="flex items-start gap-2.5 min-w-0">
         <div
           className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 mt-0.5 ${
-            checked ? 'bg-[#D96B27] text-white' : 'bg-white border border-[#EAE0D5] text-[#6C6259]'
+            checked ? 'bg-[#2563EB] text-white' : 'bg-white border border-[#E2E8F0] text-[#475569]'
           }`}
         >
           <Icon className="w-4 h-4" />
         </div>
         <div className="min-w-0">
-          <div className="text-xs font-extrabold text-[#221F1D]">{title}</div>
-          {description ? <div className="text-[11px] text-[#6C6259] leading-relaxed mt-0.5">{description}</div> : null}
+          <div className="text-xs font-extrabold text-[#0F172A]">{title}</div>
+          {description ? <div className="text-[11px] text-[#475569] leading-relaxed mt-0.5">{description}</div> : null}
         </div>
       </div>
       <input
         type="checkbox"
         checked={!!checked}
         onChange={(e) => onChange(e.target.checked)}
-        className="w-4 h-4 mt-1 rounded accent-[#D96B27] shrink-0 cursor-pointer"
+        className="w-4 h-4 mt-1 rounded accent-[#2563EB] shrink-0 cursor-pointer"
       />
     </label>
   );
@@ -113,19 +113,19 @@ export function MultiCheckGrid({ label, options = [], selected = [], onChange, c
               key={val}
               className={`flex items-start gap-2.5 rounded-xl border p-2.5 cursor-pointer transition-all ${
                 active
-                  ? 'bg-[#FBECE2]/70 border-[#D96B27] text-[#221F1D]'
-                  : 'bg-white border-[#EAE0D5] hover:border-[#D96B27]/50 text-[#35302D]'
+                  ? 'bg-[#EFF6FF]/70 border-[#2563EB] text-[#0F172A]'
+                  : 'bg-white border-[#E2E8F0] hover:border-[#2563EB]/50 text-[#1E293B]'
               }`}
             >
               <input
                 type="checkbox"
                 checked={active}
                 onChange={() => toggleItem(val)}
-                className="w-4 h-4 mt-0.5 rounded accent-[#D96B27] shrink-0 cursor-pointer"
+                className="w-4 h-4 mt-0.5 rounded accent-[#2563EB] shrink-0 cursor-pointer"
               />
               <div className="min-w-0">
                 <div className="text-xs font-bold leading-snug">{opt.label || opt.value}</div>
-                {opt.desc ? <div className="text-[11px] text-[#6C6259] leading-snug mt-0.5">{opt.desc}</div> : null}
+                {opt.desc ? <div className="text-[11px] text-[#475569] leading-snug mt-0.5">{opt.desc}</div> : null}
               </div>
             </label>
           );
@@ -175,14 +175,14 @@ export function StudioBahasaAudioPlayer({ bahasaTarget }) {
     <div className="rounded-2xl border border-[#C9E0DD] bg-[#EEF5F4]/80 p-4 space-y-3">
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 text-xs font-extrabold text-[#284D48]">
-          <Volume2 className="w-4 h-4 text-[#4B8C84]" />
+          <Volume2 className="w-4 h-4 text-[#0284C7]" />
           Pemutar Suara Browser (Web Speech API)
         </div>
-        <span className="text-[11px] font-bold text-[#3C726B]">
+        <span className="text-[11px] font-bold text-[#0369A1]">
           {SPEECH_LANG_MAP[bahasaTarget] || 'id-ID'}
         </span>
       </div>
-      <p className="text-xs text-[#3C726B] leading-relaxed">
+      <p className="text-xs text-[#0369A1] leading-relaxed">
         Tempel teks atau naskah hasil AI di bawah ini untuk menguji pelafalan langsung di kelas tanpa file audio tambahan.
       </p>
       <textarea
@@ -190,7 +190,7 @@ export function StudioBahasaAudioPlayer({ bahasaTarget }) {
         value={sampleText}
         onChange={(e) => setSampleText(e.target.value)}
         placeholder="Tempel contoh kalimat listening di sini..."
-        className="w-full rounded-xl border border-[#C9E0DD] bg-white px-3 py-2 text-xs font-medium text-[#221F1D] outline-none focus:border-[#4B8C84]"
+        className="w-full rounded-xl border border-[#C9E0DD] bg-white px-3 py-2 text-xs font-medium text-[#0F172A] outline-none focus:border-[#0284C7]"
       />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <label className="flex items-center gap-2 text-xs font-bold text-[#284D48]">

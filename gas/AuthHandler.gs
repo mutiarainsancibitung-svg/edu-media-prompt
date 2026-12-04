@@ -15,6 +15,10 @@ function getUserReferralCount(userId, allUsers) {
 }
 
 function sanitizeUserPayload(userRow, referralCount) {
+  var customLimit =
+    userRow.max_devices !== undefined && String(userRow.max_devices).trim() !== ''
+      ? normalizeDeviceLimit(userRow.max_devices, null)
+      : null;
   return {
     id: Number(userRow.id),
     name: String(userRow.name || ''),
@@ -24,9 +28,19 @@ function sanitizeUserPayload(userRow, referralCount) {
     referralCode: String(userRow.referral_code || ''),
     referralCount: referralCount !== undefined ? referralCount : 0,
     mustChangePassword: String(userRow.must_change_password) === '1' || userRow.must_change_password === true,
+    maxDevices: customLimit,
+    expiresAt: String(userRow.expires_at || ''),
     createdAt: String(userRow.created_at || ''),
     lastLoginAt: String(userRow.last_login_at || '')
   };
+}
+
+function isUserAccountExpired(userRow) {
+  if (!userRow) return false;
+  var raw = String(userRow.expires_at || '').trim();
+  if (!raw) return false;
+  var exp = parseWibDateTime(raw);
+  return Boolean(exp && exp.getTime() <= Date.now());
 }
 
 function createDeviceRecord(userId, clientMeta) {
@@ -108,6 +122,12 @@ function requireAuthenticatedSession(sessionToken, deviceToken, allowedRoles) {
   });
   if (!user || String(user.status) !== 'active') {
     throw { code: 'ACCOUNT_INACTIVE', message: 'Akun tidak ditemukan atau sedang dinonaktifkan.' };
+  }
+  if (String(user.role) === 'user' && isUserAccountExpired(user)) {
+    throw {
+      code: 'ACCOUNT_EXPIRED',
+      message: 'Masa berlaku akun Anda berakhir pada ' + String(user.expires_at) + ' WIB. Hubungi administrator untuk perpanjangan.'
+    };
   }
 
   var device = dbFindOne('device_bindings', function (d) {
@@ -270,7 +290,7 @@ function handleLogin(payload, clientMeta) {
       writeAuditLog(user.id, 'login_wrong_portal', user.id, { attempted_portal: portal });
       var msg = portal === 'admin'
         ? 'Akun ini bukan administrator. Gunakan halaman login pengguna.'
-        : 'Akun administrator harus masuk melalui portal /admin/login.';
+        : 'Akun administrator harus masuk melalui portal /admin.';
       return jsonError('WRONG_PORTAL', msg);
     }
 
@@ -282,6 +302,15 @@ function handleLogin(payload, clientMeta) {
         portal === 'admin'
           ? 'Akun administrator ini sedang dinonaktifkan.'
           : 'Akun ini sedang dinonaktifkan. Hubungi administrator.'
+      );
+    }
+
+    if (portal === 'user' && isUserAccountExpired(user)) {
+      recordLoginFailure(email, fingerprint);
+      writeAuditLog(user.id, 'login_blocked_expired', user.id, { expires_at: String(user.expires_at) });
+      return jsonError(
+        'ACCOUNT_EXPIRED',
+        'Masa berlaku akun Anda telah berakhir pada ' + String(user.expires_at) + ' WIB. Hubungi administrator untuk perpanjangan.'
       );
     }
 
@@ -316,7 +345,7 @@ function handleLogin(payload, clientMeta) {
     var finalDeviceToken;
 
     if (portal === 'user') {
-      var maxDevices = getEffectiveDeviceLimit(user.id);
+      var maxDevices = getEffectiveDeviceLimit(user);
       if (matchedActiveDevice) {
         finalDeviceId = Number(matchedActiveDevice.id);
         finalDeviceToken = providedDeviceToken;
@@ -464,6 +493,11 @@ function handleRegister(payload, clientMeta) {
 
     var newReferralCode = generateUniqueReferralCode(existingReferralSet);
     var nowStr = formatWibDateTime();
+    var inheritedMaxDevices =
+      access.max_devices !== undefined && String(access.max_devices).trim() !== ''
+        ? String(normalizeDeviceLimit(access.max_devices, ''))
+        : '';
+    var inheritedExpiresAt = String(access.account_expires_at || '').trim();
     var newUser = dbInsert('users', {
       name: name,
       email: email,
@@ -474,7 +508,9 @@ function handleRegister(payload, clientMeta) {
       role: 'user',
       status: 'active',
       created_at: nowStr,
-      last_login_at: nowStr
+      last_login_at: nowStr,
+      max_devices: inheritedMaxDevices,
+      expires_at: inheritedExpiresAt
     });
 
     var nextUsed = usedCount + 1;

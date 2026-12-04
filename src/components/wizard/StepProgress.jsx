@@ -12,7 +12,7 @@ const STEPS = [
 
 export default function StepProgress({ currentStep, maxVisitedStep = 1, onSelectStep }) {
   return (
-    <div className="bg-white border border-[#EAE0D5] rounded-2xl p-2 sm:p-2.5 shadow-soft">
+    <div className="bg-white border border-[#E2E8F0] rounded-2xl p-2 sm:p-2.5 shadow-soft">
       <div className="grid grid-cols-5 gap-1.5 sm:gap-2">
         {STEPS.map((step) => {
           const Icon = step.icon;
@@ -30,17 +30,17 @@ export default function StepProgress({ currentStep, maxVisitedStep = 1, onSelect
                 isActive
                   ? 'text-white shadow-sm'
                   : isCompleted
-                  ? 'bg-[#FBECE2]/80 hover:bg-[#FBECE2] text-[#783611] border border-[#F0D3BF]'
+                  ? 'bg-[#EFF6FF]/80 hover:bg-[#EFF6FF] text-[#1E3A8A] border border-[#BFDBFE]'
                   : isClickable
-                  ? 'bg-[#FAF6F0] hover:bg-[#F4ECE1] text-[#35302D] border border-[#EAE0D5]'
-                  : 'bg-[#FAF6F0]/60 text-[#A59A8F] border border-transparent cursor-not-allowed opacity-70'
+                  ? 'bg-[#F8FAFC] hover:bg-[#F1F5F9] text-[#1E293B] border border-[#E2E8F0]'
+                  : 'bg-[#F8FAFC]/60 text-[#94A3B8] border border-transparent cursor-not-allowed opacity-70'
               }`}
             >
               {isActive ? (
                 <motion.span
                   layoutId="wizard-active-step-bg"
                   transition={{ type: 'spring', stiffness: 420, damping: 34 }}
-                  className="absolute inset-0 rounded-xl bg-[#D96B27] shadow-glow"
+                  className="absolute inset-0 rounded-xl bg-[#2563EB] shadow-glow"
                 />
               ) : null}
 
@@ -49,8 +49,8 @@ export default function StepProgress({ currentStep, maxVisitedStep = 1, onSelect
                   isActive
                     ? 'bg-white/20 text-white'
                     : isCompleted
-                    ? 'bg-[#4B8C84] text-white'
-                    : 'bg-white border border-[#E5D7C6] text-[#6C6259]'
+                    ? 'bg-[#0284C7] text-white'
+                    : 'bg-white border border-[#CBD5E1] text-[#475569]'
                 }`}
               >
                 {isCompleted ? <Check className="w-3.5 h-3.5" /> : <Icon className="w-3.5 h-3.5" />}
@@ -59,7 +59,7 @@ export default function StepProgress({ currentStep, maxVisitedStep = 1, onSelect
               <div className="relative z-10 min-w-0 text-center sm:text-left">
                 <div
                   className={`text-[10px] font-bold uppercase tracking-wider leading-none ${
-                    isActive ? 'text-white/80' : 'text-[#857A70]'
+                    isActive ? 'text-white/80' : 'text-[#64748B]'
                   } hidden sm:block`}
                 >
                   Langkah {step.id}

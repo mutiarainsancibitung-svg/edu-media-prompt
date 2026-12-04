@@ -70,11 +70,11 @@ export default function Stage4GamesQuiz({ state, updateState, onOpenAISettings }
         />
 
         {state.sumberIdeKuis === 'Pilih Ide Rekomendasi AI' ? (
-          <div className="rounded-2xl border border-[#F0D3BF] bg-[#FBECE2]/65 p-4 space-y-3">
+          <div className="rounded-2xl border border-[#BFDBFE] bg-[#EFF6FF]/65 p-4 space-y-3">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div>
-                <div className="text-xs font-extrabold text-[#9A4716]">Ide Kuis Kreatif via Gemini AI</div>
-                <div className="text-[11px] text-[#6C6259]">
+                <div className="text-xs font-extrabold text-[#1E40AF]">Ide Kuis Kreatif via Gemini AI</div>
+                <div className="text-[11px] text-[#475569]">
                   Menghasilkan konsep kuis yang disesuaikan dengan topik &amp; tujuan pembelajaran Anda.
                 </div>
               </div>
@@ -101,8 +101,8 @@ export default function Stage4GamesQuiz({ state, updateState, onOpenAISettings }
                       onClick={() => updateState({ ideKuis: idea })}
                       className={`rounded-xl border px-3 py-1.5 text-xs font-bold transition-all ${
                         active
-                          ? 'bg-[#D96B27] text-white border-[#D96B27]'
-                          : 'bg-white text-[#35302D] border-[#EBD1BE] hover:border-[#D96B27]'
+                          ? 'bg-[#2563EB] text-white border-[#2563EB]'
+                          : 'bg-white text-[#1E293B] border-[#EBD1BE] hover:border-[#2563EB]'
                       }`}
                     >
                       {idea}
@@ -205,11 +205,11 @@ export default function Stage4GamesQuiz({ state, updateState, onOpenAISettings }
                   type="button"
                   onClick={() => updateState({ gameEdukasiMode: mode.id })}
                   className={`rounded-2xl border p-4 text-left transition-all ${
-                    active ? 'bg-[#FBECE2] border-[#D96B27] ring-2 ring-[#D96B27]/20' : 'bg-white border-[#EAE0D5] hover:border-[#D96B27]/60'
+                    active ? 'bg-[#EFF6FF] border-[#2563EB] ring-2 ring-[#2563EB]/20' : 'bg-white border-[#E2E8F0] hover:border-[#2563EB]/60'
                   }`}
                 >
-                  <div className="text-sm font-extrabold text-[#221F1D]">{mode.title}</div>
-                  <div className="text-xs text-[#6C6259] mt-0.5 leading-relaxed">{mode.desc}</div>
+                  <div className="text-sm font-extrabold text-[#0F172A]">{mode.title}</div>
+                  <div className="text-xs text-[#475569] mt-0.5 leading-relaxed">{mode.desc}</div>
                 </button>
               );
             })}

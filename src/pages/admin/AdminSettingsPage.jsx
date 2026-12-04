@@ -102,8 +102,8 @@ export default function AdminSettingsPage() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#FAF6F0] bg-warm-mesh">
-      <header className="sticky top-0 z-30 border-b border-[#EADFD2] bg-[#FAF6F0]/95 backdrop-blur-md">
+    <div className="min-h-screen flex flex-col bg-[#F6F9FD] bg-corporate-mesh">
+      <header className="sticky top-0 z-30 border-b border-[#E2E8F0] bg-white/95 backdrop-blur-md">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <Link to="/admin" className="focus:outline-none">
@@ -137,46 +137,46 @@ export default function AdminSettingsPage() {
 
       <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 py-8 sm:py-10 space-y-8">
         <div className="text-center max-w-2xl mx-auto space-y-2">
-          <h1 className="text-2xl sm:text-3xl font-black text-[#221F1D] tracking-tight">
-            Identitas &amp; <span className="text-[#D96B27]">Logo Aplikasi</span>
+          <h1 className="text-2xl sm:text-3xl font-black text-[#0F172A] tracking-tight">
+            Identitas &amp; <span className="text-[#2563EB]">Logo Aplikasi</span>
           </h1>
-          <p className="text-xs sm:text-sm text-[#6C6259]">
+          <p className="text-xs sm:text-sm text-[#475569]">
             Logo yang diunggah disimpan ke Google Drive dan langsung diterapkan di seluruh portal pengguna maupun admin.
           </p>
-          <div className="w-10 h-0.5 bg-[#D96B27] mx-auto rounded-full pt-0.5" />
+          <div className="w-10 h-0.5 bg-[#2563EB] mx-auto rounded-full pt-0.5" />
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           <Card variant="peach" animate className="lg:col-span-4 p-6 space-y-5">
-            <div className="text-xs font-extrabold uppercase tracking-wider text-[#9A4716]">
+            <div className="text-xs font-extrabold uppercase tracking-wider text-[#1E40AF]">
               Pratinjau Identitas
             </div>
 
-            <div className="rounded-2xl bg-white border border-[#EAE0D5] p-4 flex items-center gap-3 shadow-xs">
-              <div className="w-14 h-14 rounded-xl border border-[#EAE0D5] bg-[#FAF6F0] flex items-center justify-center overflow-hidden shrink-0">
+            <div className="rounded-2xl bg-white border border-[#E2E8F0] p-4 flex items-center gap-3 shadow-xs">
+              <div className="w-14 h-14 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] flex items-center justify-center overflow-hidden shrink-0">
                 {previewUrl && !removeLogo ? (
                   <img src={previewUrl} alt="Preview logo" className="w-full h-full object-contain p-1" />
                 ) : (
-                  <ImageIcon className="w-6 h-6 text-[#C8B9A8]" />
+                  <ImageIcon className="w-6 h-6 text-[#94A3B8]" />
                 )}
               </div>
               <div className="min-w-0">
-                <div className="font-extrabold text-[#221F1D] truncate">{appName || 'Edu-Prompt Media'}</div>
-                <div className="text-xs text-[#6C6259] truncate">{appTagline || 'Tagline aplikasi'}</div>
+                <div className="font-extrabold text-[#0F172A] truncate">{appName || 'Edu-Prompt Media'}</div>
+                <div className="text-xs text-[#64748B] truncate">{appTagline || 'Tagline aplikasi'}</div>
               </div>
             </div>
 
-            <div className="space-y-2.5 text-xs text-[#35302D]">
+            <div className="space-y-2.5 text-xs text-[#334155]">
               {[
                 { num: '1', text: 'Format PNG, JPG, WEBP, atau GIF hingga 2 MB.' },
                 { num: '2', text: 'Tersimpan aman pada folder Drive aplikasi Anda.' },
                 { num: '3', text: 'Judul tab browser dan favicon ikut diperbarui.' },
               ].map((tip) => (
                 <div key={tip.num} className="flex items-start gap-2.5">
-                  <span className="w-5 h-5 rounded-full bg-[#D96B27] text-white text-[11px] font-extrabold flex items-center justify-center shrink-0 mt-0.5">
+                  <span className="w-5 h-5 rounded-full bg-[#2563EB] text-white text-[11px] font-extrabold flex items-center justify-center shrink-0 mt-0.5">
                     {tip.num}
                   </span>
-                  <span className="leading-snug text-[#6C6259]">{tip.text}</span>
+                  <span className="leading-snug text-[#475569]">{tip.text}</span>
                 </div>
               ))}
             </div>
@@ -223,10 +223,10 @@ export default function AdminSettingsPage() {
                 </SelectField>
               </div>
 
-              <div className="rounded-2xl border border-[#EAE0D5] bg-[#FAF6F0] p-4 sm:p-5 space-y-3">
-                <div className="text-xs font-bold text-[#4A423B]">Unggah File Logo Baru</div>
-                <label className="inline-flex items-center gap-2 rounded-xl border border-[#DDD0C0] bg-white hover:bg-[#FDF3EC] px-3.5 py-2 text-xs font-bold text-[#221F1D] cursor-pointer shadow-xs transition-colors">
-                  <UploadCloud className="w-4 h-4 text-[#D96B27]" />
+              <div className="rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 sm:p-5 space-y-3">
+                <div className="text-xs font-bold text-[#334155]">Unggah File Logo Baru</div>
+                <label className="inline-flex items-center gap-2 rounded-xl border border-[#CBD5E1] bg-white hover:bg-[#EFF6FF] px-3.5 py-2 text-xs font-bold text-[#0F172A] cursor-pointer shadow-xs transition-colors">
+                  <UploadCloud className="w-4 h-4 text-[#2563EB]" />
                   <span>Pilih File Logo (PNG/JPG/WEBP/GIF)</span>
                   <input
                     type="file"
@@ -236,12 +236,12 @@ export default function AdminSettingsPage() {
                   />
                 </label>
                 {logoUpload ? (
-                  <div className="text-xs font-semibold text-[#3C726B]">
+                  <div className="text-xs font-semibold text-emerald-700">
                     Siap diunggah: {logoUpload.filename}
                   </div>
                 ) : null}
 
-                <label className="flex items-center gap-2 text-xs font-bold text-[#35302D] cursor-pointer pt-1">
+                <label className="flex items-center gap-2 text-xs font-bold text-[#1E293B] cursor-pointer pt-1">
                   <input
                     type="checkbox"
                     checked={removeLogo}
@@ -254,15 +254,15 @@ export default function AdminSettingsPage() {
                         setPreviewUrl(branding.appLogoUrl || '');
                       }
                     }}
-                    className="w-4 h-4 rounded accent-[#D96B27]"
+                    className="w-4 h-4 rounded accent-[#2563EB]"
                   />
                   Hapus logo kustom dan gunakan inisial huruf bawaan
                 </label>
               </div>
 
-              <div className="pt-2 flex justify-end border-t border-[#EFE4D8]">
+              <div className="pt-2 flex justify-end border-t border-[#E2E8F0]">
                 <Button type="submit" variant="primary" size="lg" icon={Save} loading={saving}>
-                  Simpan Pengaturan Branding
+                  Simpan Pengaturan Aplikasi
                 </Button>
               </div>
             </form>

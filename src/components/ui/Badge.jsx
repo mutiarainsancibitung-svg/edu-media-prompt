@@ -1,12 +1,12 @@
 import React from 'react';
 
 const TONES = {
-  slate: 'bg-[#F4ECE1] text-[#6C6259] border-[#E5D7C6]',
-  green: 'bg-[#EEF5F4] text-[#3C726B] border-[#C9E0DD]',
-  red: 'bg-rose-50 text-rose-800 border-rose-200',
-  orange: 'bg-[#FBECE2] text-[#9A4716] border-[#F0CEB9]',
-  amber: 'bg-[#FEF9EC] text-[#9A6A12] border-[#F6DF9D]',
-  blue: 'bg-[#EDF3F4] text-[#3E5E61] border-[#CBDADF]',
+  slate: 'bg-[#F1F5F9] text-[#475569] border-[#CBD5E1]',
+  green: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+  red: 'bg-rose-50 text-rose-700 border-rose-200',
+  orange: 'bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE]',
+  amber: 'bg-amber-50 text-amber-800 border-amber-200',
+  blue: 'bg-[#E0F2FE] text-[#0369A1] border-[#BAE6FD]',
 };
 
 export default function Badge({ children, tone = 'slate', className = '' }) {

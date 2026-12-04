@@ -8,7 +8,7 @@ export default function Modal({
   title,
   subtitle,
   icon: Icon = null,
-  headerClass = 'bg-[#FAF6F0] border-b border-[#EAE0D5] text-[#221F1D]',
+  headerClass = 'bg-[#F8FAFC] border-b border-[#E2E8F0] text-[#0F172A]',
   maxWidth = 'max-w-xl',
   headerRight = null,
   children,
@@ -26,7 +26,7 @@ export default function Modal({
     <AnimatePresence>
       {open ? (
         <motion.div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#221F1D]/50 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0F172A]/45 backdrop-blur-sm"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
@@ -40,12 +40,12 @@ export default function Modal({
             exit={{ opacity: 0, scale: 0.96, y: 12 }}
             transition={{ duration: 0.2 }}
             onClick={(e) => e.stopPropagation()}
-            className={`w-full ${maxWidth} max-h-[88vh] flex flex-col bg-white rounded-2xl border border-[#EAE0D5] shadow-2xl overflow-hidden`}
+            className={`w-full ${maxWidth} max-h-[88vh] flex flex-col bg-white rounded-2xl border border-[#DCE6F3] shadow-2xl overflow-hidden`}
           >
             <div className={`px-6 py-4 flex items-center justify-between gap-4 ${headerClass}`}>
               <div className="flex items-center gap-3 min-w-0">
                 {Icon ? (
-                  <div className="w-10 h-10 rounded-xl bg-[#D96B27]/10 border border-[#D96B27]/20 text-[#D96B27] flex items-center justify-center shrink-0">
+                  <div className="w-10 h-10 rounded-xl bg-[#EFF6FF] border border-[#BFDBFE] text-[#2563EB] flex items-center justify-center shrink-0">
                     <Icon className="w-5 h-5" />
                   </div>
                 ) : null}
@@ -60,7 +60,7 @@ export default function Modal({
                   type="button"
                   onClick={onClose}
                   aria-label="Tutup dialog"
-                  className="w-8 h-8 rounded-xl bg-black/5 hover:bg-black/10 flex items-center justify-center transition-colors"
+                  className="w-8 h-8 rounded-xl bg-slate-900/5 hover:bg-slate-900/10 flex items-center justify-center transition-colors"
                 >
                   <X className="w-4 h-4" />
                 </button>

@@ -31,7 +31,9 @@ var SHEET_SCHEMAS = {
     'role',
     'status',
     'created_at',
-    'last_login_at'
+    'last_login_at',
+    'max_devices',
+    'expires_at'
   ],
   access_codes: [
     'id',
@@ -45,7 +47,10 @@ var SHEET_SCHEMAS = {
     'used_by_user_id',
     'used_at',
     'status',
-    'created_at'
+    'created_at',
+    'assigned_name',
+    'max_devices',
+    'account_expires_at'
   ],
   device_bindings: [
     'id',
@@ -134,10 +139,18 @@ function getSpreadsheet() {
 
 function normalizeDeviceLimit(rawValue, fallbackValue) {
   var fallback = fallbackValue !== undefined ? fallbackValue : CONFIG_DEFAULTS.MAX_DEVICES_PER_USER;
-  if (rawValue === null || rawValue === undefined || String(rawValue).trim() === '') {
+  if (rawValue === null || rawValue === undefined) {
     return fallback;
   }
-  var parsed = parseInt(String(rawValue).trim(), 10);
+  var clean = String(rawValue).trim().toLowerCase();
+  if (!clean || clean === 'global' || clean === 'ikut global' || clean === 'ikut pengaturan global' || clean === 'default') {
+    return fallback;
+  }
+  if (clean === 'tanpa batas' || clean === 'unlimited' || clean === 'bebas' || clean === '0' || clean === '∞') {
+    return 0;
+  }
+  var matchDigits = clean.match(/\d+/);
+  var parsed = matchDigits ? parseInt(matchDigits[0], 10) : NaN;
   if (isNaN(parsed) || parsed < 0) {
     return fallback;
   }
@@ -183,10 +196,40 @@ function parseWibDateTime(str) {
   if (str instanceof Date) return str;
   var raw = String(str).trim();
   if (!raw) return null;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
+    raw = raw + ' 23:59:59';
+  }
   // Mendukung 'YYYY-MM-DD HH:mm:ss' atau ISO string
   var iso = raw.indexOf('T') !== -1 ? raw : raw.replace(' ', 'T') + '+07:00';
   var parsed = new Date(iso);
   return isNaN(parsed.getTime()) ? null : parsed;
+}
+
+function parseExpiryInputToWib(rawInput) {
+  if (rawInput === null || rawInput === undefined) return '';
+  var raw = String(rawInput).trim();
+  var lower = raw.toLowerCase();
+  if (!raw || lower === '0' || lower === 'tanpa batas' || lower === 'unlimited' || lower === 'selamanya') {
+    return '';
+  }
+  if (/^\d+$/.test(raw)) {
+    var daysNum = parseInt(raw, 10);
+    return daysNum <= 0 ? '' : addDaysToNow(daysNum);
+  }
+  var daysMatch = lower.match(/^(\d+)\s*hari$/);
+  if (daysMatch) {
+    var dCount = parseInt(daysMatch[1], 10);
+    return dCount <= 0 ? '' : addDaysToNow(dCount);
+  }
+  var normalized = raw;
+  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(normalized)) {
+    normalized = normalized.replace('T', ' ') + ':00';
+  }
+  var parsed = parseWibDateTime(normalized);
+  if (!parsed) {
+    throw { code: 'VALIDATION_ERROR', message: 'Format masa berlaku "' + raw + '" tidak valid.' };
+  }
+  return formatWibDateTime(parsed);
 }
 
 function addHoursToNow(hours) {

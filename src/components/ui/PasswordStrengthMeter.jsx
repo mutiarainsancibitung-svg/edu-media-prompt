@@ -18,8 +18,8 @@ export function evaluatePasswordStrength(password = '') {
       rules,
       score: 0,
       label: 'Belum diisi',
-      colorBar: 'bg-[#E5D7C6]',
-      colorText: 'text-[#857A70]',
+      colorBar: 'bg-[#CBD5E1]',
+      colorText: 'text-[#64748B]',
       hint: 'Gunakan kombinasi huruf, angka, dan simbol agar kata sandi lebih kuat.',
     };
   }
@@ -40,8 +40,8 @@ export function evaluatePasswordStrength(password = '') {
       rules,
       score,
       label: 'Cukup',
-      colorBar: 'bg-[#D96B27]',
-      colorText: 'text-[#C05A1B]',
+      colorBar: 'bg-amber-500',
+      colorText: 'text-amber-700',
       hint: 'Kata sandi masih mudah ditebak. Tambahkan variasi huruf, angka, dan simbol.',
     };
   }
@@ -50,8 +50,8 @@ export function evaluatePasswordStrength(password = '') {
       rules,
       score,
       label: 'Baik',
-      colorBar: 'bg-[#F4B73F]',
-      colorText: 'text-[#9A6A12]',
+      colorBar: 'bg-[#0EA5E9]',
+      colorText: 'text-[#0284C7]',
       hint: 'Sudah cukup baik. Tambahkan simbol atau buat lebih panjang agar lebih kuat.',
     };
   }
@@ -60,8 +60,8 @@ export function evaluatePasswordStrength(password = '') {
       rules,
       score,
       label: 'Kuat',
-      colorBar: 'bg-[#4B8C84]',
-      colorText: 'text-[#3C726B]',
+      colorBar: 'bg-[#2563EB]',
+      colorText: 'text-[#1D4ED8]',
       hint: 'Bagus. Kata sandi sudah kuat, dan panjang 12 karakter akan lebih baik.',
     };
   }
@@ -69,8 +69,8 @@ export function evaluatePasswordStrength(password = '') {
     rules,
     score,
     label: 'Sangat kuat',
-    colorBar: 'bg-[#3C726B]',
-    colorText: 'text-[#284D48]',
+    colorBar: 'bg-emerald-600',
+    colorText: 'text-emerald-700',
     hint: 'Sangat baik. Kombinasi kata sandi sudah memenuhi semua indikator.',
   };
 }
@@ -86,12 +86,12 @@ export function PasswordStrengthMeter({ password }) {
   ];
 
   return (
-    <div className="rounded-xl border border-[#EAE0D5] bg-[#FAF6F0] p-3.5 space-y-2.5" aria-live="polite">
+    <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3.5 space-y-2.5" aria-live="polite">
       <div className="flex items-center justify-between text-xs font-bold">
-        <span className="text-[#6C6259]">Kekuatan kata sandi</span>
+        <span className="text-[#475569]">Kekuatan kata sandi</span>
         <span className={colorText}>{label}</span>
       </div>
-      <div className="h-2 w-full overflow-hidden rounded-full bg-[#EADFD2]">
+      <div className="h-2 w-full overflow-hidden rounded-full bg-[#E2E8F0]">
         <motion.div
           className={`h-full rounded-full ${colorBar}`}
           initial={false}
@@ -105,7 +105,7 @@ export function PasswordStrengthMeter({ password }) {
           return (
             <li
               key={item.key}
-              className={`flex items-center gap-1.5 ${met ? 'text-[#3C726B] font-semibold' : 'text-[#A59A8F]'}`}
+              className={`flex items-center gap-1.5 ${met ? 'text-emerald-700 font-semibold' : 'text-[#94A3B8]'}`}
             >
               {met ? <Check className="w-3.5 h-3.5 shrink-0" /> : <Circle className="w-3 h-3 shrink-0" />}
               <span>{item.label}</span>
@@ -113,18 +113,18 @@ export function PasswordStrengthMeter({ password }) {
           );
         })}
       </ul>
-      <p className="text-[11px] text-[#786D63] leading-relaxed">{hint}</p>
+      <p className="text-[11px] text-[#64748B] leading-relaxed">{hint}</p>
     </div>
   );
 }
 
 export function PasswordMatchIndicator({ password = '', confirmPassword = '' }) {
   if (!confirmPassword) {
-    return <p className="text-xs text-[#786D63]">Masukkan ulang kata sandi untuk memeriksa kecocokan.</p>;
+    return <p className="text-xs text-[#64748B]">Masukkan ulang kata sandi untuk memeriksa kecocokan.</p>;
   }
   const matched = password === confirmPassword;
   return (
-    <p className={`text-xs font-bold ${matched ? 'text-[#3C726B]' : 'text-rose-600'}`} aria-live="polite">
+    <p className={`text-xs font-bold ${matched ? 'text-emerald-700' : 'text-rose-600'}`} aria-live="polite">
       {matched ? '✓ Kata sandi cocok.' : '✕ Kata sandi belum cocok.'}
     </p>
   );

@@ -182,7 +182,7 @@ function createSchemaSheet(ss, sheetName) {
   headerRange.setNumberFormat('@');
   headerRange.setValues([headers]);
   headerRange.setFontWeight('bold');
-  headerRange.setBackground('#fbece2');
+  headerRange.setBackground('#dbeafe');
   sheet.setFrozenRows(1);
   if (!_MEM_SHEET_MAP) _MEM_SHEET_MAP = {};
   _MEM_SHEET_MAP[sheetName] = sheet;
@@ -220,7 +220,7 @@ function ensureSheetsExist() {
       hr.setNumberFormat('@');
       hr.setValues([headers]);
       hr.setFontWeight('bold');
-      hr.setBackground('#fbece2');
+      hr.setBackground('#dbeafe');
       sheet.setFrozenRows(1);
     }
   }
@@ -697,22 +697,65 @@ function getGlobalDeviceLimit(settingsMap) {
   return normalizeDeviceLimit(map.max_devices_per_user, CONFIG_DEFAULTS.MAX_DEVICES_PER_USER);
 }
 
-function getUserCustomDeviceLimit(userId, settingsMap) {
+function getUserCustomDeviceLimit(userIdOrObj, settingsMap) {
+  var userRow = null;
+  var uid = 0;
+  if (userIdOrObj && typeof userIdOrObj === 'object') {
+    userRow = userIdOrObj;
+    uid = Number(userRow.id || 0);
+  } else {
+    uid = Number(userIdOrObj || 0);
+    if (uid > 0) {
+      userRow = dbFindOne('users', function (u) {
+        return Number(u.id) === uid;
+      });
+    }
+  }
+  if (userRow && userRow.max_devices !== undefined && String(userRow.max_devices).trim() !== '') {
+    return normalizeDeviceLimit(userRow.max_devices, null);
+  }
   var map = settingsMap || getAllAppSettingsMap();
-  var key = 'user_device_limit_' + String(Number(userId || 0));
+  var key = 'user_device_limit_' + String(uid);
   if (!Object.prototype.hasOwnProperty.call(map, key) || String(map[key]).trim() === '') {
     return null;
   }
   return normalizeDeviceLimit(map[key], null);
 }
 
-function getEffectiveDeviceLimit(userId, settingsMap) {
+function getEffectiveDeviceLimit(userIdOrObj, settingsMap) {
   var map = settingsMap || getAllAppSettingsMap();
-  var customLimit = getUserCustomDeviceLimit(userId, map);
+  var customLimit = getUserCustomDeviceLimit(userIdOrObj, map);
   if (customLimit !== null) {
     return customLimit;
   }
   return getGlobalDeviceLimit(map);
+}
+
+function setUserDeviceLimit(userId, rawLimitOrGlobal) {
+  var uid = Number(userId || 0);
+  if (uid < 1) return null;
+  var target = dbFindOne('users', function (u) {
+    return Number(u.id) === uid;
+  });
+  if (!target) return null;
+
+  var normalizedStr = '';
+  if (
+    rawLimitOrGlobal !== null &&
+    rawLimitOrGlobal !== undefined &&
+    String(rawLimitOrGlobal).trim() !== '' &&
+    String(rawLimitOrGlobal).trim().toLowerCase() !== 'global'
+  ) {
+    var num = normalizeDeviceLimit(rawLimitOrGlobal, -1);
+    if (num >= 0) normalizedStr = String(num);
+  }
+
+  dbUpdateRowByIndex('users', target._rowIndex, function (u) {
+    u.max_devices = normalizedStr;
+    return u;
+  });
+  deleteAppSetting('user_device_limit_' + String(uid));
+  return normalizedStr === '' ? null : Number(normalizedStr);
 }
 
 function writeAuditLog(actorUserId, actionName, targetUserId, metadataObj) {

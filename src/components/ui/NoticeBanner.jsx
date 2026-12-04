@@ -3,14 +3,14 @@ import { AlertCircle, CheckCircle2, Info, AlertTriangle } from 'lucide-react';
 
 const STYLES = {
   info: {
-    box: 'bg-[#FBECE2]/75 border-[#F0CEB9] text-[#5C3A24]',
+    box: 'bg-[#EFF6FF] border-[#BFDBFE] text-[#1E3A8A]',
     Icon: Info,
-    iconColor: 'text-[#D96B27]',
+    iconColor: 'text-[#2563EB]',
   },
   success: {
-    box: 'bg-[#EEF5F4] border-[#C9E0DD] text-[#284D48]',
+    box: 'bg-emerald-50 border-emerald-200 text-emerald-900',
     Icon: CheckCircle2,
-    iconColor: 'text-[#4B8C84]',
+    iconColor: 'text-emerald-600',
   },
   error: {
     box: 'bg-rose-50 border-rose-200 text-rose-900',
@@ -18,9 +18,9 @@ const STYLES = {
     iconColor: 'text-rose-600',
   },
   warning: {
-    box: 'bg-[#FEF9EC] border-[#F6DF9D] text-[#6B4A10]',
+    box: 'bg-amber-50 border-amber-200 text-amber-900',
     Icon: AlertTriangle,
-    iconColor: 'text-[#DF9D23]',
+    iconColor: 'text-amber-600',
   },
 };
 

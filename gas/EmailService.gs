@@ -18,7 +18,7 @@ function buildEmailShell(appName, heading, bodyHtml) {
   return (
     '<!doctype html><html><body style="margin:0;padding:24px;background:#f8fafc;font-family:Arial,Helvetica,sans-serif;color:#0f172a;">' +
     '<div style="max-width:560px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:16px;overflow:hidden;">' +
-    '<div style="background:linear-gradient(135deg,#ea580c,#d97706);padding:24px 28px;color:#ffffff;">' +
+    '<div style="background:linear-gradient(135deg,#1d4ed8,#0284c7);padding:24px 28px;color:#ffffff;">' +
     '<div style="font-size:12px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;opacity:.9;">' + safeName + '</div>' +
     '<h1 style="margin:6px 0 0;font-size:22px;line-height:1.3;">' + safeHeading + '</h1>' +
     '</div>' +
@@ -41,7 +41,7 @@ function sendUserPasswordResetEmail(opts) {
 
   var ctaBlock = safeUrl
     ? '<div style="margin:24px 0;text-align:center;">' +
-      '<a href="' + safeUrl + '" style="display:inline-block;background:#ea580c;color:#ffffff;text-decoration:none;font-weight:700;padding:13px 24px;border-radius:12px;font-size:14px;">Atur Ulang Kata Sandi</a>' +
+      '<a href="' + safeUrl + '" style="display:inline-block;background:#2563eb;color:#ffffff;text-decoration:none;font-weight:700;padding:13px 24px;border-radius:12px;font-size:14px;">Atur Ulang Kata Sandi</a>' +
       '</div>' +
       '<p style="font-size:12px;color:#64748b;word-break:break-all;">Atau buka tautan berikut di browser Anda:<br>' + safeUrl + '</p>'
     : '';
@@ -50,9 +50,9 @@ function sendUserPasswordResetEmail(opts) {
     '<p>Halo <strong>' + safeUser + '</strong>,</p>' +
     '<p>Kami menerima permintaan untuk mengatur ulang kata sandi akun Anda di <strong>' + escapeHtmlEmail(appName) + '</strong>.</p>' +
     ctaBlock +
-    '<div style="margin:18px 0;padding:16px;background:#fff7ed;border:1px solid #fed7aa;border-radius:12px;text-align:center;">' +
-    '<div style="font-size:11px;font-weight:700;color:#9a3412;letter-spacing:1px;text-transform:uppercase;">Kode Verifikasi Reset</div>' +
-    '<div style="font-size:26px;font-weight:800;letter-spacing:4px;color:#c2410c;font-family:monospace;margin-top:6px;">' + safeCode + '</div>' +
+    '<div style="margin:18px 0;padding:16px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:12px;text-align:center;">' +
+    '<div style="font-size:11px;font-weight:700;color:#1e40af;letter-spacing:1px;text-transform:uppercase;">Kode Verifikasi Reset</div>' +
+    '<div style="font-size:26px;font-weight:800;letter-spacing:4px;color:#1d4ed8;font-family:monospace;margin-top:6px;">' + safeCode + '</div>' +
     '</div>' +
     '<p>Tautan dan kode ini berlaku selama <strong>' + expiryMins + ' menit</strong> dan hanya dapat digunakan satu kali.</p>' +
     '<p style="color:#64748b;font-size:13px;">Jika Anda tidak meminta pengaturan ulang kata sandi, abaikan email ini. Akun Anda tetap aman.</p>';
@@ -81,16 +81,16 @@ function sendAdminResetPasswordEmail(opts) {
 
   var loginButton = safeLoginUrl
     ? '<div style="margin:22px 0;text-align:center;">' +
-      '<a href="' + safeLoginUrl + '" style="display:inline-block;background:#ea580c;color:#ffffff;text-decoration:none;font-weight:700;padding:13px 24px;border-radius:12px;font-size:14px;">Masuk ke Aplikasi</a>' +
+      '<a href="' + safeLoginUrl + '" style="display:inline-block;background:#2563eb;color:#ffffff;text-decoration:none;font-weight:700;padding:13px 24px;border-radius:12px;font-size:14px;">Masuk ke Aplikasi</a>' +
       '</div>'
     : '';
 
   var bodyHtml =
     '<p>Halo <strong>' + safeUser + '</strong>,</p>' +
     '<p>Administrator telah mereset kata sandi akun Anda di <strong>' + escapeHtmlEmail(appName) + '</strong>. Semua sesi login aktif sebelumnya telah dihentikan.</p>' +
-    '<div style="margin:18px 0;padding:16px;background:#fff7ed;border:1px solid #fed7aa;border-radius:12px;text-align:center;">' +
-    '<div style="font-size:11px;font-weight:700;color:#9a3412;letter-spacing:1px;text-transform:uppercase;">Kata Sandi Sementara</div>' +
-    '<div style="font-size:22px;font-weight:800;letter-spacing:1.5px;color:#c2410c;font-family:monospace;margin-top:6px;">' + safeTemp + '</div>' +
+    '<div style="margin:18px 0;padding:16px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:12px;text-align:center;">' +
+    '<div style="font-size:11px;font-weight:700;color:#1e40af;letter-spacing:1px;text-transform:uppercase;">Kata Sandi Sementara</div>' +
+    '<div style="font-size:22px;font-weight:800;letter-spacing:1.5px;color:#1d4ed8;font-family:monospace;margin-top:6px;">' + safeTemp + '</div>' +
     '</div>' +
     loginButton +
     '<p><strong>Penting:</strong> Anda diwajibkan membuat kata sandi pribadi yang baru segera setelah berhasil masuk menggunakan kata sandi sementara di atas.</p>';
@@ -125,5 +125,52 @@ function sendPasswordChangedNoticeEmail(opts) {
     subject: '[' + appName + '] Kata Sandi Berhasil Diubah',
     body: 'Halo ' + (opts.name || 'Pengguna') + ', kata sandi akun Anda di ' + appName + ' telah berhasil diperbarui pada ' + (opts.changedAtWib || formatWibDateTime()) + ' WIB.',
     htmlBody: buildEmailShell(appName, 'Konfirmasi Perubahan Kata Sandi', bodyHtml)
+  });
+}
+
+function sendWelcomeAccountEmail(opts) {
+  var appName = opts.appName || CONFIG_DEFAULTS.DEFAULT_APP_NAME;
+  var safeUser = escapeHtmlEmail(opts.name || 'Pengguna');
+  var safeEmail = escapeHtmlEmail(opts.to || '');
+  var safeCode = escapeHtmlEmail(opts.accessCode || '');
+  var safeTemp = escapeHtmlEmail(opts.temporaryPassword || '');
+  var safeExpiry = escapeHtmlEmail(opts.expiresLabel || 'Tanpa batas waktu');
+  var safeDevice = escapeHtmlEmail(opts.deviceLimitLabel || 'Sesuai kebijakan admin');
+  var safeLoginUrl = escapeHtmlEmail(opts.loginUrl || '');
+
+  var loginBtn = safeLoginUrl
+    ? '<div style="margin:22px 0;text-align:center;">' +
+      '<a href="' + safeLoginUrl + '" style="display:inline-block;background:#2563eb;color:#ffffff;text-decoration:none;font-weight:700;padding:13px 24px;border-radius:12px;font-size:14px;">Masuk ke Portal Akun</a>' +
+      '</div>'
+    : '';
+
+  var bodyHtml =
+    '<p>Halo <strong>' + safeUser + '</strong>,</p>' +
+    '<p>Akun Anda pada <strong>' + escapeHtmlEmail(appName) + '</strong> telah didaftarkan oleh administrator dengan detail akses berikut:</p>' +
+    '<div style="margin:18px 0;padding:16px 20px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:12px;">' +
+    '<div style="font-size:12px;color:#334155;margin-bottom:6px;"><strong>Email Login:</strong> ' + safeEmail + '</div>' +
+    '<div style="font-size:12px;color:#334155;margin-bottom:6px;"><strong>Kata Sandi Sementara:</strong> <code style="font-family:monospace;font-size:15px;font-weight:800;color:#1d4ed8;">' + safeTemp + '</code></div>' +
+    '<div style="font-size:12px;color:#334155;margin-bottom:6px;"><strong>Kode Aktivasi Terdaftar:</strong> <code style="font-family:monospace;font-weight:700;">' + safeCode + '</code></div>' +
+    '<div style="font-size:12px;color:#334155;margin-bottom:6px;"><strong>Masa Berlaku Akun:</strong> ' + safeExpiry + '</div>' +
+    '<div style="font-size:12px;color:#334155;"><strong>Batas Perangkat:</strong> ' + safeDevice + '</div>' +
+    '</div>' +
+    loginBtn +
+    '<p style="color:#475569;font-size:13px;">Untuk keamanan, Anda akan diminta membuat kata sandi baru saat pertama kali masuk.</p>';
+
+  var plainText =
+    'Halo ' + (opts.name || 'Pengguna') + ',\n\n' +
+    'Akun Anda di ' + appName + ' telah aktif.\n' +
+    'Email: ' + opts.to + '\n' +
+    'Kata Sandi Sementara: ' + opts.temporaryPassword + '\n' +
+    'Kode Aktivasi: ' + opts.accessCode + '\n' +
+    'Masa Berlaku: ' + (opts.expiresLabel || 'Tanpa batas waktu') + '\n' +
+    'Batas Perangkat: ' + (opts.deviceLimitLabel || 'Sesuai kebijakan admin') + '\n' +
+    (opts.loginUrl ? 'Link Login: ' + opts.loginUrl + '\n' : '');
+
+  MailApp.sendEmail({
+    to: opts.to,
+    subject: '[' + appName + '] Akses Akun Anda Sudah Aktif',
+    body: plainText,
+    htmlBody: buildEmailShell(appName, 'Selamat Datang di ' + appName, bodyHtml)
   });
 }

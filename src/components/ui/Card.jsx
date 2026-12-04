@@ -2,10 +2,10 @@ import React from 'react';
 import { motion } from 'framer-motion';
 
 const CARD_VARIANTS = {
-  white: 'bg-white border border-[#EAE0D5] shadow-soft',
-  peach: 'bg-[#FBECE2] border border-[#F2D8C7] shadow-soft',
-  cream: 'bg-[#FAF6F0] border border-[#EAE0D5] shadow-soft',
-  orange: 'bg-gradient-to-r from-[#D96821] via-[#E1732B] to-[#C85919] text-white border border-[#D96821] shadow-warm',
+  white: 'bg-white border border-[#E2E8F0] shadow-soft',
+  peach: 'bg-[#EFF6FF] border border-[#BFDBFE] shadow-soft',
+  cream: 'bg-[#F8FAFC] border border-[#E2E8F0] shadow-soft',
+  orange: 'bg-gradient-to-r from-[#1D4ED8] via-[#2563EB] to-[#0284C7] text-white border border-[#2563EB] shadow-warm',
 };
 
 export default function Card({ children, variant = 'white', className = '', animate = false, delay = 0, ...props }) {

@@ -82,12 +82,12 @@ export default function ForgotPasswordPage() {
           </form>
         )}
 
-        <div className="pt-3 border-t border-[#EFE4D8] flex items-center justify-between text-xs">
-          <Link to="/login" className="inline-flex items-center gap-1 font-bold text-[#6C6259] hover:text-[#D96B27]">
+        <div className="pt-3 border-t border-[#E2E8F0] flex items-center justify-between text-xs">
+          <Link to="/login" className="inline-flex items-center gap-1 font-bold text-[#64748B] hover:text-[#2563EB]">
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>Kembali ke Login</span>
           </Link>
-          <Link to="/reset-password" className="font-bold text-[#D96B27] hover:underline">
+          <Link to="/reset-password" className="font-bold text-[#2563EB] hover:underline">
             Sudah punya kode?
           </Link>
         </div>
