@@ -1,0 +1,210 @@
+/**
+ * Konfigurasi pusat untuk backend Google Apps Script (Edu-Prompt Media).
+ * Nilai sensitif disimpan di Script Properties (Project Settings -> Script Properties).
+ */
+
+var CONFIG_DEFAULTS = {
+  SESSION_HOURS: 12,
+  RESET_EXPIRY_MINUTES: 30,
+  RATE_LIMIT_MAX_ATTEMPTS: 10,
+  RATE_LIMIT_WINDOW_MINUTES: 15,
+  RESET_LIMIT_MAX_ATTEMPTS: 5,
+  DRIVE_FOLDER_NAME: 'EduPromptMedia_Assets',
+  BACKUP_SUBFOLDER_NAME: 'Backups',
+  DEFAULT_APP_NAME: 'Edu-Prompt Media',
+  DEFAULT_APP_TAGLINE: 'by Sulthan Hadist',
+  DEFAULT_APP_CREDIT: 'by Sulthan Hadist'
+};
+
+var SHEET_SCHEMAS = {
+  users: [
+    'id',
+    'name',
+    'email',
+    'referral_code',
+    'referred_by_user_id',
+    'password_hash',
+    'must_change_password',
+    'role',
+    'status',
+    'created_at',
+    'last_login_at'
+  ],
+  access_codes: [
+    'id',
+    'code_hash',
+    'code_encrypted',
+    'assigned_email',
+    'created_by',
+    'expires_at',
+    'max_uses',
+    'used_count',
+    'used_by_user_id',
+    'used_at',
+    'status',
+    'created_at'
+  ],
+  device_bindings: [
+    'id',
+    'user_id',
+    'token_hash',
+    'device_label',
+    'browser',
+    'operating_system',
+    'device_type',
+    'first_seen_at',
+    'last_seen_at',
+    'is_active'
+  ],
+  sessions: [
+    'id',
+    'user_id',
+    'device_id',
+    'session_hash',
+    'expires_at',
+    'revoked_at',
+    'created_at',
+    'last_seen_at'
+  ],
+  audit_logs: [
+    'id',
+    'actor_user_id',
+    'action',
+    'target_user_id',
+    'metadata',
+    'created_at'
+  ],
+  login_attempts: [
+    'id',
+    'email_hash',
+    'ip_hash',
+    'attempted_at'
+  ],
+  app_settings: [
+    'setting_key',
+    'setting_value',
+    'updated_at'
+  ],
+  password_resets: [
+    'id',
+    'user_id',
+    'email_hash',
+    'token_hash',
+    'code_hash',
+    'expires_at',
+    'used_at',
+    'requested_by',
+    'created_at'
+  ]
+};
+
+function getScriptProp(key, fallbackValue) {
+  var props = PropertiesService.getScriptProperties();
+  var val = props.getProperty(key);
+  if (val === null || val === undefined || String(val).trim() === '') {
+    return fallbackValue !== undefined ? fallbackValue : '';
+  }
+  return String(val).trim();
+}
+
+function setScriptProp(key, value) {
+  PropertiesService.getScriptProperties().setProperty(key, String(value));
+}
+
+function getSpreadsheet() {
+  var id = getScriptProp('SPREADSHEET_ID', '');
+  if (id) {
+    return SpreadsheetApp.openById(id);
+  }
+  var active = SpreadsheetApp.getActiveSpreadsheet();
+  if (active) {
+    setScriptProp('SPREADSHEET_ID', active.getId());
+    return active;
+  }
+  throw new Error('SPREADSHEET_ID belum diatur di Script Properties dan script tidak terikat ke Google Sheet.');
+}
+
+function getSessionHours() {
+  var hours = parseInt(getScriptProp('SESSION_HOURS', String(CONFIG_DEFAULTS.SESSION_HOURS)), 10);
+  return isNaN(hours) || hours < 1 ? CONFIG_DEFAULTS.SESSION_HOURS : hours;
+}
+
+function getResetExpiryMinutes() {
+  var mins = parseInt(getScriptProp('RESET_EXPIRY_MINUTES', String(CONFIG_DEFAULTS.RESET_EXPIRY_MINUTES)), 10);
+  return isNaN(mins) || mins < 5 ? CONFIG_DEFAULTS.RESET_EXPIRY_MINUTES : mins;
+}
+
+function getAllowedAppBaseUrl(requestedOrigin) {
+  var configured = getScriptProp('APP_BASE_URL', '');
+  if (configured) {
+    return configured.replace(/\/+$/, '');
+  }
+  var origin = String(requestedOrigin || '').trim();
+  if (/^https?:\/\/[a-zA-Z0-9.\-:]+$/.test(origin)) {
+    return origin;
+  }
+  return '';
+}
+
+function nowDate() {
+  return new Date();
+}
+
+function formatWibDateTime(dateObj) {
+  var d = dateObj instanceof Date ? dateObj : new Date();
+  return Utilities.formatDate(d, 'Asia/Jakarta', 'yyyy-MM-dd HH:mm:ss');
+}
+
+function parseWibDateTime(str) {
+  if (!str) return null;
+  if (str instanceof Date) return str;
+  var raw = String(str).trim();
+  if (!raw) return null;
+  // Mendukung 'YYYY-MM-DD HH:mm:ss' atau ISO string
+  var iso = raw.indexOf('T') !== -1 ? raw : raw.replace(' ', 'T') + '+07:00';
+  var parsed = new Date(iso);
+  return isNaN(parsed.getTime()) ? null : parsed;
+}
+
+function addHoursToNow(hours) {
+  var d = new Date(Date.now() + hours * 3600 * 1000);
+  return formatWibDateTime(d);
+}
+
+function addMinutesToNow(minutes) {
+  var d = new Date(Date.now() + minutes * 60 * 1000);
+  return formatWibDateTime(d);
+}
+
+function addDaysToNow(days) {
+  var d = new Date(Date.now() + days * 24 * 3600 * 1000);
+  return formatWibDateTime(d);
+}
+
+function jsonResponse(obj) {
+  return ContentService
+    .createTextOutput(JSON.stringify(obj))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+function jsonOk(data, message) {
+  return jsonResponse({
+    ok: true,
+    message: message || '',
+    data: data !== undefined ? data : null
+  });
+}
+
+function jsonError(code, message, extra) {
+  var payload = {
+    ok: false,
+    error: {
+      code: code || 'ERROR',
+      message: message || 'Permintaan gagal diproses.'
+    }
+  };
+  if (extra) {
+    payload.data = extra;
+  }
+  return jsonResponse(payload);
+}

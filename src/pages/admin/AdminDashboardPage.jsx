@@ -1,0 +1,1092 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import {
+  Users,
+  UserCheck,
+  Ticket,
+  Smartphone,
+  Share2,
+  Settings,
+  RefreshCw,
+  LogOut,
+  PlusCircle,
+  Layers,
+  Copy,
+  Download,
+  HardDriveUpload,
+  KeyRound,
+  Ban,
+  Trash2,
+  Eye,
+  CalendarClock,
+  ShieldCheck,
+  Search,
+  ExternalLink,
+  MailCheck,
+  History,
+  ArrowRight,
+} from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
+import { useToast } from '../../context/ToastContext';
+import { callBackend } from '../../services/apiClient';
+import { downloadActivationCodesXlsx } from '../../utils/xlsxBuilder';
+import { TeamCollabArtwork } from '../../components/illustrations/WarmEditorialArtwork';
+import BrandMark from '../../components/ui/BrandMark';
+import StatCard from '../../components/ui/StatCard';
+import Card from '../../components/ui/Card';
+import Button from '../../components/ui/Button';
+import Badge from '../../components/ui/Badge';
+import NoticeBanner from '../../components/ui/NoticeBanner';
+import EditorialFooter from '../../components/ui/EditorialFooter';
+import Modal from '../../components/ui/Modal';
+import ConfirmModal from '../../components/ui/ConfirmModal';
+import { InputField, SelectField, TextareaField } from '../../components/ui/FormFields';
+
+function toDatetimeLocalValue(wibStr) {
+  if (!wibStr) return '';
+  return String(wibStr).trim().replace(' ', 'T').slice(0, 16);
+}
+
+export default function AdminDashboardPage() {
+  const { adminAuth, getCredentials, logout } = useAuth();
+  const { showToast } = useToast();
+  const navigate = useNavigate();
+
+  const [dashboard, setDashboard] = useState({
+    stats: { totalUsers: 0, activeUsers: 0, availableCodes: 0, activeDevices: 0, totalReferrals: 0 },
+    users: [],
+    codes: [],
+    logs: [],
+  });
+  const [loading, setLoading] = useState(true);
+  const [activeTab, setActiveTab] = useState('users');
+
+  const [singleEmail, setSingleEmail] = useState('');
+  const [singleDays, setSingleDays] = useState('0');
+  const [creatingSingle, setCreatingSingle] = useState(false);
+  const [createdSingle, setCreatedSingle] = useState(null);
+
+  const [bulkEmails, setBulkEmails] = useState('');
+  const [bulkDays, setBulkDays] = useState('0');
+  const [creatingBulk, setCreatingBulk] = useState(false);
+  const [bulkResult, setBulkResult] = useState(null);
+
+  const [userSearch, setUserSearch] = useState('');
+  const [userStatusFilter, setUserStatusFilter] = useState('all');
+  const [codeSearch, setCodeSearch] = useState('');
+  const [codeStatusFilter, setCodeStatusFilter] = useState('all');
+
+  const [confirmState, setConfirmState] = useState({
+    open: false,
+    title: '',
+    message: '',
+    confirmLabel: '',
+    variant: 'danger',
+    onConfirm: null,
+  });
+  const [confirmBusy, setConfirmBusy] = useState(false);
+
+  const [viewCodeModal, setViewCodeModal] = useState({ open: false, data: null });
+  const [expiryModal, setExpiryModal] = useState({ open: false, codeId: null, value: '' });
+  const [resetResultModal, setResetResultModal] = useState({ open: false, data: null });
+  const [driveBackupResult, setDriveBackupResult] = useState(null);
+  const [exporting, setExporting] = useState(false);
+  const [backingUp, setBackingUp] = useState(false);
+
+  const loadDashboard = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await callBackend('admin_dashboard', getCredentials('admin'));
+      if (res.data) {
+        setDashboard({
+          stats: res.data.stats || { totalUsers: 0, activeUsers: 0, availableCodes: 0, activeDevices: 0, totalReferrals: 0 },
+          users: res.data.users || [],
+          codes: res.data.codes || [],
+          logs: res.data.logs || [],
+        });
+      }
+    } catch (err) {
+      showToast(err.message || 'Gagal memuat dashboard admin.', 'error');
+    } finally {
+      setLoading(false);
+    }
+  }, [getCredentials, showToast]);
+
+  useEffect(() => {
+    loadDashboard();
+  }, [loadDashboard]);
+
+  const copyText = async (text, label = 'Teks') => {
+    try {
+      await navigator.clipboard.writeText(text);
+      showToast(`${label} berhasil disalin.`);
+    } catch {
+      showToast(`Gagal menyalin ${label.toLowerCase()}.`, 'error');
+    }
+  };
+
+  const handleCreateSingleCode = async (e) => {
+    e.preventDefault();
+    setCreatingSingle(true);
+    try {
+      const res = await callBackend('admin_create_code', {
+        ...getCredentials('admin'),
+        assignedEmail: singleEmail.trim(),
+        expiresDays: Number(singleDays),
+      });
+      setCreatedSingle(res.data);
+      setSingleEmail('');
+      showToast(res.message || 'Kode aktivasi berhasil dibuat.');
+      await loadDashboard();
+    } catch (err) {
+      showToast(err.message || 'Gagal membuat kode aktivasi.', 'error');
+    } finally {
+      setCreatingSingle(false);
+    }
+  };
+
+  const handleCreateBulkCodes = async (e) => {
+    e.preventDefault();
+    setCreatingBulk(true);
+    try {
+      const res = await callBackend('admin_create_bulk_codes', {
+        ...getCredentials('admin'),
+        bulkEmails,
+        expiresDays: Number(bulkDays),
+      });
+      setBulkResult(res.data);
+      setBulkEmails('');
+      showToast(res.message || 'Pembuatan kode massal selesai.');
+      await loadDashboard();
+    } catch (err) {
+      showToast(err.message || 'Gagal membuat kode massal.', 'error');
+    } finally {
+      setCreatingBulk(false);
+    }
+  };
+
+  const runConfirmedAction = (config) => {
+    setConfirmState({ open: true, variant: 'danger', ...config });
+  };
+
+  const executeConfirm = async () => {
+    if (!confirmState.onConfirm) return;
+    setConfirmBusy(true);
+    try {
+      await confirmState.onConfirm();
+      setConfirmState((prev) => ({ ...prev, open: false }));
+    } catch (err) {
+      showToast(err.message || 'Operasi gagal dijalankan.', 'error');
+    } finally {
+      setConfirmBusy(false);
+    }
+  };
+
+  const handleViewCode = async (codeId) => {
+    try {
+      const res = await callBackend('admin_view_code', { ...getCredentials('admin'), codeId });
+      setViewCodeModal({ open: true, data: res.data });
+    } catch (err) {
+      showToast(err.message || 'Gagal membaca kode aktivasi.', 'error');
+    }
+  };
+
+  const handleSaveExpiry = async (customValue) => {
+    try {
+      const res = await callBackend('admin_update_code_expiry', {
+        ...getCredentials('admin'),
+        codeId: expiryModal.codeId,
+        expiresAt: customValue,
+      });
+      setExpiryModal({ open: false, codeId: null, value: '' });
+      showToast(res.message || 'Tanggal kedaluwarsa diperbarui.');
+      await loadDashboard();
+    } catch (err) {
+      showToast(err.message || 'Gagal mengubah kedaluwarsa.', 'error');
+    }
+  };
+
+  const handleExportXlsx = async () => {
+    setExporting(true);
+    try {
+      const res = await callBackend('admin_export_codes', getCredentials('admin'));
+      downloadActivationCodesXlsx(res.data?.rows || []);
+      showToast('File Excel (.xlsx) kode aktivasi diunduh.');
+    } catch (err) {
+      showToast(err.message || 'Gagal mengekspor kode.', 'error');
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const handleBackupDrive = async () => {
+    setBackingUp(true);
+    try {
+      const res = await callBackend('admin_backup_drive', getCredentials('admin'));
+      setDriveBackupResult(res.data);
+      showToast(res.message || 'Backup berhasil disimpan.');
+      await loadDashboard();
+    } catch (err) {
+      showToast(err.message || 'Gagal membuat backup Google Drive.', 'error');
+    } finally {
+      setBackingUp(false);
+    }
+  };
+
+  const filteredUsers = useMemo(() => {
+    const q = userSearch.trim().toLowerCase();
+    return dashboard.users.filter((u) => {
+      if (userStatusFilter !== 'all' && u.status !== userStatusFilter) return false;
+      if (!q) return true;
+      return (
+        String(u.name || '').toLowerCase().includes(q) ||
+        String(u.email || '').toLowerCase().includes(q) ||
+        String(u.referralCode || '').toLowerCase().includes(q)
+      );
+    });
+  }, [dashboard.users, userSearch, userStatusFilter]);
+
+  const filteredCodes = useMemo(() => {
+    const q = codeSearch.trim().toLowerCase();
+    return dashboard.codes.filter((c) => {
+      const eff = c.effectiveStatus || c.status;
+      if (codeStatusFilter !== 'all' && eff !== codeStatusFilter) return false;
+      if (!q) return true;
+      return (
+        String(c.assignedEmail || '').toLowerCase().includes(q) ||
+        String(c.usedByEmail || '').toLowerCase().includes(q) ||
+        String(c.usedByName || '').toLowerCase().includes(q)
+      );
+    });
+  }, [dashboard.codes, codeSearch, codeStatusFilter]);
+
+  return (
+    <div className="min-h-screen flex flex-col bg-[#FAF6F0] bg-warm-mesh">
+      <header className="sticky top-0 z-30 border-b border-[#EADFD2] bg-[#FAF6F0]/95 backdrop-blur-md">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <Link to="/admin" className="focus:outline-none">
+              <BrandMark size="sm" />
+            </Link>
+            <Badge tone="orange">
+              <ShieldCheck className="w-3.5 h-3.5" />
+              Admin Studio
+            </Badge>
+          </div>
+
+          <nav className="hidden md:flex items-center gap-6 text-xs font-extrabold">
+            <span className="text-[#D96B27]">Dashboard</span>
+            <Link to="/admin/settings" className="text-[#35302D] hover:text-[#D96B27] transition-colors">
+              Branding &amp; Logo
+            </Link>
+            <Link to="/" className="text-[#35302D] hover:text-[#D96B27] transition-colors">
+              Buka Generator
+            </Link>
+          </nav>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="hidden lg:inline-block rounded-xl bg-white border border-[#EAE0D5] px-3 py-1.5 text-xs font-bold text-[#35302D]">
+              {adminAuth.user?.email}
+            </span>
+            <Link to="/admin/settings" className="md:hidden">
+              <Button size="xs" variant="soft" icon={Settings}>
+                Branding
+              </Button>
+            </Link>
+            <Link to="/" className="md:hidden">
+              <Button size="xs" variant="light">
+                Generator
+              </Button>
+            </Link>
+            <Button size="xs" variant="light" icon={RefreshCw} loading={loading} onClick={loadDashboard}>
+              Segarkan
+            </Button>
+            <Button
+              size="xs"
+              variant="danger"
+              icon={LogOut}
+              onClick={async () => {
+                await logout('admin');
+                navigate('/admin', { replace: true });
+              }}
+            >
+              Keluar
+            </Button>
+          </div>
+        </div>
+      </header>
+
+      <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-10">
+        {/* SECTION 1: EDITORIAL ADMIN OVERVIEW + TEAM ARTWORK */}
+        <section className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+          <div className="lg:col-span-7 space-y-5">
+            <div className="inline-flex items-center gap-1.5 rounded-full bg-[#FBECE2] border border-[#F0CEB9] px-3 py-1 text-xs font-extrabold text-[#9A4716]">
+              <ShieldCheck className="w-3.5 h-3.5 text-[#D96B27]" />
+              Manajemen Terpadu Google Sheets &amp; Drive
+            </div>
+            <h1 className="text-3xl sm:text-4xl font-black text-[#221F1D] tracking-tight leading-[1.14]">
+              Kendali penuh <span className="text-[#D96B27]">akses &amp; pengguna</span>
+            </h1>
+            <p className="text-sm text-[#6C6259] max-w-xl leading-relaxed">
+              Pantau pengguna aktif, terbitkan kode aktivasi tunggal maupun massal, reset password lewat email otomatis, dan ekspor cadangan ke Excel maupun Google Drive.
+            </p>
+            <div className="flex flex-wrap items-center gap-3">
+              <Button variant="primary" icon={Download} loading={exporting} onClick={handleExportXlsx}>
+                <span>Unduh Excel (.xlsx)</span>
+              </Button>
+              <Button variant="outline" icon={HardDriveUpload} loading={backingUp} onClick={handleBackupDrive}>
+                <span>Backup Google Drive</span>
+              </Button>
+            </div>
+          </div>
+
+          <div className="lg:col-span-5">
+            <TeamCollabArtwork className="max-w-md mx-auto" />
+          </div>
+        </section>
+
+        {/* KPI ROW */}
+        <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+          <StatCard label="Total Pengguna" value={dashboard.stats.totalUsers} icon={Users} accent="orange" />
+          <StatCard label="Pengguna Aktif" value={dashboard.stats.activeUsers} icon={UserCheck} accent="emerald" delay={0.04} />
+          <StatCard label="Kode Tersedia" value={dashboard.stats.availableCodes} icon={Ticket} accent="sky" delay={0.08} />
+          <StatCard label="Perangkat Aktif" value={dashboard.stats.activeDevices} icon={Smartphone} accent="amber" delay={0.12} />
+          <StatCard label="Total Referral" value={dashboard.stats.totalReferrals} icon={Share2} accent="orange" delay={0.16} />
+        </section>
+
+        {/* SECTION 2: SOFT PEACH BAND — PENERBITAN KODE AKTIVASI */}
+        <section className="rounded-2xl bg-peach-band border border-[#F0D6C5] p-6 sm:p-8 space-y-6 shadow-soft">
+          <div className="text-center max-w-xl mx-auto space-y-1.5">
+            <h2 className="text-2xl font-black text-[#221F1D] tracking-tight">
+              Penerbitan <span className="text-[#D96B27]">Kode Aktivasi</span>
+            </h2>
+            <p className="text-xs sm:text-sm text-[#6C6259]">
+              Buat undangan akun baru secara individu atau sekaligus hingga 200 peserta.
+            </p>
+            <div className="w-10 h-0.5 bg-[#D96B27] mx-auto rounded-full pt-0.5" />
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <Card animate className="p-5 sm:p-6 space-y-4">
+              <div className="flex items-center gap-3 border-b border-[#EFE4D8] pb-3.5">
+                <div className="w-10 h-10 rounded-xl bg-[#D96B27] text-white flex items-center justify-center shrink-0">
+                  <PlusCircle className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-extrabold text-[#221F1D]">Buat 1 Kode Aktivasi</h3>
+                  <p className="text-xs text-[#6C6259]">Kode terenkripsi untuk pendaftaran pengguna baru.</p>
+                </div>
+              </div>
+
+              <form onSubmit={handleCreateSingleCode} className="space-y-4">
+                <InputField
+                  label="Email Tujuan (Opsional)"
+                  type="email"
+                  value={singleEmail}
+                  onChange={(e) => setSingleEmail(e.target.value)}
+                  placeholder="Kosongkan jika kode bebas dipakai siapa saja"
+                />
+                <SelectField
+                  label="Masa Berlaku Kode"
+                  value={singleDays}
+                  onChange={(e) => setSingleDays(e.target.value)}
+                >
+                  <option value="0">Tanpa batas kedaluwarsa</option>
+                  <option value="1">1 hari</option>
+                  <option value="7">7 hari</option>
+                  <option value="30">30 hari</option>
+                </SelectField>
+                <Button type="submit" variant="primary" icon={PlusCircle} loading={creatingSingle} fullWidth>
+                  Generate Kode Aktivasi
+                </Button>
+              </form>
+
+              {createdSingle ? (
+                <NoticeBanner type="success" title="Kode Aktivasi Berhasil Dibuat">
+                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white border border-[#C9E0DD] px-3 py-2">
+                    <code className="text-sm font-black tracking-wider text-[#221F1D]">{createdSingle.code}</code>
+                    <Button size="xs" variant="light" icon={Copy} onClick={() => copyText(createdSingle.code, 'Kode aktivasi')}>
+                      Salin
+                    </Button>
+                  </div>
+                  {createdSingle.assignedEmail ? (
+                    <p className="text-xs mt-1.5">Khusus email: <strong>{createdSingle.assignedEmail}</strong></p>
+                  ) : null}
+                </NoticeBanner>
+              ) : null}
+            </Card>
+
+            <Card animate delay={0.05} className="p-5 sm:p-6 space-y-4">
+              <div className="flex items-center gap-3 border-b border-[#EFE4D8] pb-3.5">
+                <div className="w-10 h-10 rounded-xl bg-[#4B8C84] text-white flex items-center justify-center shrink-0">
+                  <Layers className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-extrabold text-[#221F1D]">Buat Kode Massal (Bulk)</h3>
+                  <p className="text-xs text-[#6C6259]">Maksimal 200 email sekaligus (pisahkan koma/baris baru).</p>
+                </div>
+              </div>
+
+              <form onSubmit={handleCreateBulkCodes} className="space-y-4">
+                <TextareaField
+                  label="Daftar Email Peserta"
+                  rows={3}
+                  value={bulkEmails}
+                  onChange={(e) => setBulkEmails(e.target.value)}
+                  placeholder={'guru1@sekolah.sch.id\nguru2@sekolah.sch.id'}
+                />
+                <SelectField
+                  label="Masa Berlaku Massal"
+                  value={bulkDays}
+                  onChange={(e) => setBulkDays(e.target.value)}
+                >
+                  <option value="0">Tanpa batas kedaluwarsa</option>
+                  <option value="1">1 hari</option>
+                  <option value="7">7 hari</option>
+                  <option value="30">30 hari</option>
+                </SelectField>
+                <Button type="submit" variant="dark" icon={Layers} loading={creatingBulk} fullWidth>
+                  Generate Kode Massal
+                </Button>
+              </form>
+
+              {bulkResult ? (
+                <div className="rounded-2xl border border-[#EAE0D5] bg-[#FAF6F0] p-3.5 space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span className="font-extrabold text-[#3C726B]">
+                      {bulkResult.summary?.generated || 0} kode dibuat
+                    </span>
+                    {bulkResult.createdCodes?.length > 0 ? (
+                      <Button
+                        size="xs"
+                        variant="light"
+                        icon={Copy}
+                        onClick={() =>
+                          copyText(
+                            bulkResult.createdCodes.map((r) => `${r.email}\t${r.code}`).join('\n'),
+                            'Daftar kode massal'
+                          )
+                        }
+                      >
+                        Salin Semua
+                      </Button>
+                    ) : null}
+                  </div>
+                  {bulkResult.summary?.registered?.length > 0 ? (
+                    <p className="text-[11px] text-[#9A4716]">
+                      Sudah terdaftar sebelumnya ({bulkResult.summary.registered.length}):{' '}
+                      {bulkResult.summary.registered.join(', ')}
+                    </p>
+                  ) : null}
+                  {bulkResult.createdCodes?.length > 0 ? (
+                    <div className="max-h-36 overflow-y-auto rounded-xl border border-[#EAE0D5] bg-white divide-y divide-[#F4ECE1] text-xs">
+                      {bulkResult.createdCodes.map((row) => (
+                        <div key={row.code} className="flex items-center justify-between px-3 py-1.5 gap-2">
+                          <span className="truncate text-[#35302D]">{row.email}</span>
+                          <code className="font-bold text-[#221F1D] shrink-0">{row.code}</code>
+                        </div>
+                      ))}
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
+            </Card>
+          </div>
+        </section>
+
+        {/* SECTION 3: TABEL PENGGUNA, KODE, & LOG */}
+        <Card animate delay={0.1} className="overflow-hidden">
+          <div className="px-5 pt-4 border-b border-[#EAE0D5] flex flex-wrap items-center justify-between gap-3 bg-[#FAF6F0]">
+            <div className="flex flex-wrap gap-1.5 pb-3">
+              {[
+                { id: 'users', label: `Pengguna (${dashboard.users.length})`, icon: Users },
+                { id: 'codes', label: `Kode Aktivasi (${dashboard.codes.length})`, icon: Ticket },
+                { id: 'logs', label: `Log Aktivitas (${dashboard.logs.length})`, icon: History },
+              ].map((tab) => {
+                const Icon = tab.icon;
+                const active = activeTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setActiveTab(tab.id)}
+                    className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-extrabold transition-all ${
+                      active
+                        ? 'bg-[#221F1D] text-white shadow-xs'
+                        : 'bg-white border border-[#EAE0D5] text-[#6C6259] hover:text-[#221F1D]'
+                    }`}
+                  >
+                    <Icon className="w-3.5 h-3.5" />
+                    {tab.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {activeTab === 'users' ? (
+            <div className="p-5 space-y-4">
+              <div className="flex flex-col sm:flex-row gap-3">
+                <div className="relative flex-1">
+                  <Search className="w-4 h-4 text-[#857A70] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={userSearch}
+                    onChange={(e) => setUserSearch(e.target.value)}
+                    placeholder="Cari nama, email, atau kode referral..."
+                    className="w-full rounded-xl border border-[#DDD0C0] bg-[#FAF6F0] focus:bg-white pl-10 pr-4 py-2 text-xs sm:text-sm outline-none focus:border-[#D96B27]"
+                  />
+                </div>
+                <select
+                  value={userStatusFilter}
+                  onChange={(e) => setUserStatusFilter(e.target.value)}
+                  className="rounded-xl border border-[#DDD0C0] bg-white px-3.5 py-2 text-xs font-bold text-[#35302D] outline-none focus:border-[#D96B27]"
+                >
+                  <option value="all">Semua Status</option>
+                  <option value="active">Aktif</option>
+                  <option value="suspended">Suspended</option>
+                </select>
+              </div>
+
+              <div className="overflow-x-auto rounded-2xl border border-[#EAE0D5]">
+                <table className="min-w-full divide-y divide-[#EAE0D5] text-xs sm:text-sm">
+                  <thead className="bg-[#FAF6F0] text-left text-[11px] font-extrabold uppercase tracking-wider text-[#6C6259]">
+                    <tr>
+                      <th className="px-4 py-3">Pengguna</th>
+                      <th className="px-4 py-3">Status</th>
+                      <th className="px-4 py-3">Perangkat</th>
+                      <th className="px-4 py-3">Referral</th>
+                      <th className="px-4 py-3">Login Terakhir</th>
+                      <th className="px-4 py-3 text-right">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#F4ECE1] bg-white">
+                    {filteredUsers.length === 0 ? (
+                      <tr>
+                        <td colSpan={6} className="px-4 py-8 text-center text-xs text-[#6C6259]">
+                          Tidak ada pengguna yang cocok.
+                        </td>
+                      </tr>
+                    ) : (
+                      filteredUsers.map((u) => (
+                        <tr key={u.id} className="hover:bg-[#FAF6F0]/70">
+                          <td className="px-4 py-3">
+                            <div className="font-extrabold text-[#221F1D]">{u.name}</div>
+                            <div className="text-xs text-[#6C6259]">{u.email}</div>
+                            {u.mustChangePassword ? (
+                              <Badge tone="amber" className="mt-1">Wajib Ubah Sandi</Badge>
+                            ) : null}
+                          </td>
+                          <td className="px-4 py-3">
+                            <Badge tone={u.status === 'active' ? 'green' : 'red'}>
+                              {u.status === 'active' ? 'Aktif' : 'Suspended'}
+                            </Badge>
+                          </td>
+                          <td className="px-4 py-3 text-xs text-[#6C6259]">
+                            {u.device ? (
+                              <div>
+                                <div className="font-bold text-[#221F1D]">{u.device.label}</div>
+                                <div className="text-[11px] text-[#857A70]">Aktif: {u.device.lastSeenAt}</div>
+                              </div>
+                            ) : (
+                              <span className="text-[#A59A8F]">Belum terikat</span>
+                            )}
+                          </td>
+                          <td className="px-4 py-3 text-xs">
+                            <div className="font-mono font-bold text-[#221F1D]">{u.referralCode || '-'}</div>
+                            <div className="text-[11px] text-[#6C6259]">{u.referralCount || 0} undangan</div>
+                          </td>
+                          <td className="px-4 py-3 text-xs text-[#6C6259] whitespace-nowrap">
+                            {u.lastLoginAt || '-'}
+                          </td>
+                          <td className="px-4 py-3">
+                            <div className="flex flex-wrap items-center justify-end gap-1.5">
+                              <Button
+                                size="xs"
+                                variant="light"
+                                onClick={() =>
+                                  runConfirmedAction({
+                                    title: u.status === 'active' ? 'Nonaktifkan Akun' : 'Aktifkan Akun',
+                                    message: `Ubah status akun ${u.email} menjadi ${
+                                      u.status === 'active' ? 'Suspended' : 'Aktif'
+                                    }?`,
+                                    confirmLabel: u.status === 'active' ? 'Nonaktifkan' : 'Aktifkan',
+                                    confirmVariant: u.status === 'active' ? 'danger' : 'emerald',
+                                    onConfirm: async () => {
+                                      const res = await callBackend('admin_toggle_user', {
+                                        ...getCredentials('admin'),
+                                        userId: u.id,
+                                        newStatus: u.status === 'active' ? 'suspended' : 'active',
+                                      });
+                                      showToast(res.message || 'Status akun diubah.');
+                                      await loadDashboard();
+                                    },
+                                  })
+                                }
+                              >
+                                {u.status === 'active' ? 'Suspend' : 'Aktifkan'}
+                              </Button>
+
+                              <Button
+                                size="xs"
+                                variant="soft"
+                                icon={KeyRound}
+                                onClick={() =>
+                                  runConfirmedAction({
+                                    title: 'Reset Password Pengguna + Kirim Email',
+                                    message: `Buat kata sandi sementara baru untuk ${u.email}, keluarkan sesi aktif, dan kirimkan pemberitahuan otomatis ke email pengguna?`,
+                                    confirmLabel: 'Reset & Kirim Email',
+                                    confirmVariant: 'primary',
+                                    onConfirm: async () => {
+                                      const res = await callBackend('admin_reset_password', {
+                                        ...getCredentials('admin'),
+                                        userId: u.id,
+                                        appOrigin: window.location.origin,
+                                      });
+                                      setResetResultModal({ open: true, data: res.data });
+                                      showToast(res.message || 'Password sementara dibuat.');
+                                      await loadDashboard();
+                                    },
+                                  })
+                                }
+                              >
+                                Reset Sandi
+                              </Button>
+
+                              <Button
+                                size="xs"
+                                variant="light"
+                                icon={Smartphone}
+                                onClick={() =>
+                                  runConfirmedAction({
+                                    title: 'Reset Ikatan Perangkat',
+                                    message: `Lepaskan perangkat yang saat ini terikat dengan ${u.email} sehingga pengguna bisa login di perangkat baru?`,
+                                    confirmLabel: 'Reset Perangkat',
+                                    confirmVariant: 'dark',
+                                    onConfirm: async () => {
+                                      const res = await callBackend('admin_reset_device', {
+                                        ...getCredentials('admin'),
+                                        userId: u.id,
+                                      });
+                                      showToast(res.message || 'Perangkat direset.');
+                                      await loadDashboard();
+                                    },
+                                  })
+                                }
+                              >
+                                Reset Device
+                              </Button>
+
+                              <Button
+                                size="xs"
+                                variant="danger"
+                                icon={Trash2}
+                                aria-label={`Hapus ${u.email}`}
+                                onClick={() =>
+                                  runConfirmedAction({
+                                    title: 'Hapus Akun Pengguna',
+                                    message: `Yakin menghapus permanen akun ${u.email} beserta seluruh sesi dan perangkatnya?`,
+                                    confirmLabel: 'Hapus Permanen',
+                                    onConfirm: async () => {
+                                      const res = await callBackend('admin_delete_user', {
+                                        ...getCredentials('admin'),
+                                        userId: u.id,
+                                      });
+                                      showToast(res.message || 'Akun dihapus.');
+                                      await loadDashboard();
+                                    },
+                                  })
+                                }
+                              />
+                            </div>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          ) : null}
+
+          {activeTab === 'codes' ? (
+            <div className="p-5 space-y-4">
+              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                <div className="flex flex-col sm:flex-row gap-3 flex-1">
+                  <div className="relative flex-1">
+                    <Search className="w-4 h-4 text-[#857A70] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      value={codeSearch}
+                      onChange={(e) => setCodeSearch(e.target.value)}
+                      placeholder="Cari email tujuan atau pemakai kode..."
+                      className="w-full rounded-xl border border-[#DDD0C0] bg-[#FAF6F0] focus:bg-white pl-10 pr-4 py-2 text-xs sm:text-sm outline-none focus:border-[#D96B27]"
+                    />
+                  </div>
+                  <select
+                    value={codeStatusFilter}
+                    onChange={(e) => setCodeStatusFilter(e.target.value)}
+                    className="rounded-xl border border-[#DDD0C0] bg-white px-3.5 py-2 text-xs font-bold text-[#35302D] outline-none focus:border-[#D96B27]"
+                  >
+                    <option value="all">Semua Status</option>
+                    <option value="active">Aktif</option>
+                    <option value="used">Terpakai</option>
+                    <option value="expired">Kedaluwarsa</option>
+                    <option value="revoked">Dicabut</option>
+                  </select>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <Button size="sm" variant="emerald" icon={Download} loading={exporting} onClick={handleExportXlsx}>
+                    Unduh Excel (.xlsx)
+                  </Button>
+                  <Button size="sm" variant="outline" icon={HardDriveUpload} loading={backingUp} onClick={handleBackupDrive}>
+                    Backup Google Drive
+                  </Button>
+                </div>
+              </div>
+
+              {driveBackupResult ? (
+                <NoticeBanner type="success" title="Backup Kode Aktivasi ke Google Drive Selesai">
+                  File: <strong>{driveBackupResult.fileName}</strong>
+                  {driveBackupResult.webViewLink ? (
+                    <a
+                      href={driveBackupResult.webViewLink}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="ml-2 inline-flex items-center gap-1 font-bold underline"
+                    >
+                      Buka di Drive <ExternalLink className="w-3 h-3" />
+                    </a>
+                  ) : null}
+                </NoticeBanner>
+              ) : null}
+
+              <div className="overflow-x-auto rounded-2xl border border-[#EAE0D5]">
+                <table className="min-w-full divide-y divide-[#EAE0D5] text-xs sm:text-sm">
+                  <thead className="bg-[#FAF6F0] text-left text-[11px] font-extrabold uppercase tracking-wider text-[#6C6259]">
+                    <tr>
+                      <th className="px-4 py-3">ID &amp; Tujuan</th>
+                      <th className="px-4 py-3">Status</th>
+                      <th className="px-4 py-3">Kedaluwarsa</th>
+                      <th className="px-4 py-3">Dipakai Oleh</th>
+                      <th className="px-4 py-3 text-right">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#F4ECE1] bg-white">
+                    {filteredCodes.length === 0 ? (
+                      <tr>
+                        <td colSpan={5} className="px-4 py-8 text-center text-xs text-[#6C6259]">
+                          Tidak ada kode aktivasi yang cocok.
+                        </td>
+                      </tr>
+                    ) : (
+                      filteredCodes.map((c) => {
+                        const eff = c.effectiveStatus || c.status;
+                        const tone =
+                          eff === 'active' ? 'green' : eff === 'used' ? 'blue' : eff === 'expired' ? 'amber' : 'red';
+                        const label =
+                          eff === 'active'
+                            ? 'Aktif'
+                            : eff === 'used'
+                            ? 'Terpakai'
+                            : eff === 'expired'
+                            ? 'Kedaluwarsa'
+                            : 'Dicabut';
+                        return (
+                          <tr key={c.id} className="hover:bg-[#FAF6F0]/70">
+                            <td className="px-4 py-3">
+                              <div className="font-extrabold text-[#221F1D]">#{c.id}</div>
+                              <div className="text-xs text-[#6C6259]">{c.assignedEmail || 'Bebas (siapa saja)'}</div>
+                            </td>
+                            <td className="px-4 py-3">
+                              <Badge tone={tone}>{label}</Badge>
+                            </td>
+                            <td className="px-4 py-3 text-xs text-[#6C6259] whitespace-nowrap">
+                              {c.expiresAt || <span className="text-[#A59A8F]">Tanpa batas</span>}
+                            </td>
+                            <td className="px-4 py-3 text-xs text-[#6C6259]">
+                              {c.usedByEmail ? (
+                                <div>
+                                  <div className="font-bold text-[#221F1D]">{c.usedByName || c.usedByEmail}</div>
+                                  <div className="text-[11px] text-[#857A70]">{c.usedByEmail}</div>
+                                </div>
+                              ) : (
+                                <span className="text-[#A59A8F]">-</span>
+                              )}
+                            </td>
+                            <td className="px-4 py-3">
+                              <div className="flex flex-wrap items-center justify-end gap-1.5">
+                                <Button size="xs" variant="light" icon={Eye} onClick={() => handleViewCode(c.id)}>
+                                  Lihat Kode
+                                </Button>
+                                <Button
+                                  size="xs"
+                                  variant="light"
+                                  icon={CalendarClock}
+                                  onClick={() =>
+                                    setExpiryModal({
+                                      open: true,
+                                      codeId: c.id,
+                                      value: toDatetimeLocalValue(c.expiresAt),
+                                    })
+                                  }
+                                >
+                                  Atur Masa
+                                </Button>
+                                {c.status === 'active' && c.usedCount === 0 ? (
+                                  <Button
+                                    size="xs"
+                                    variant="soft"
+                                    icon={Ban}
+                                    onClick={() =>
+                                      runConfirmedAction({
+                                        title: 'Cabut Kode Aktivasi',
+                                        message: `Cabut kode #${c.id} agar tidak lagi dapat digunakan untuk mendaftar?`,
+                                        confirmLabel: 'Cabut Kode',
+                                        onConfirm: async () => {
+                                          const res = await callBackend('admin_revoke_code', {
+                                            ...getCredentials('admin'),
+                                            codeId: c.id,
+                                          });
+                                          showToast(res.message || 'Kode dicabut.');
+                                          await loadDashboard();
+                                        },
+                                      })
+                                    }
+                                  >
+                                    Cabut
+                                  </Button>
+                                ) : null}
+                                <Button
+                                  size="xs"
+                                  variant="danger"
+                                  icon={Trash2}
+                                  aria-label={`Hapus kode ${c.id}`}
+                                  onClick={() =>
+                                    runConfirmedAction({
+                                      title: 'Hapus Kode Aktivasi',
+                                      message: `Hapus permanen baris kode #${c.id}?`,
+                                      confirmLabel: 'Hapus',
+                                      onConfirm: async () => {
+                                        const res = await callBackend('admin_delete_code', {
+                                          ...getCredentials('admin'),
+                                          codeId: c.id,
+                                        });
+                                        showToast(res.message || 'Kode dihapus.');
+                                        await loadDashboard();
+                                      },
+                                    })
+                                  }
+                                />
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          ) : null}
+
+          {activeTab === 'logs' ? (
+            <div className="p-5 space-y-4">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs text-[#6C6259]">Menampilkan catatan audit terbaru sistem (WIB).</p>
+                {dashboard.logs.length > 0 ? (
+                  <Button
+                    size="xs"
+                    variant="danger"
+                    icon={Trash2}
+                    onClick={() =>
+                      runConfirmedAction({
+                        title: 'Bersihkan Semua Log Aktivitas',
+                        message: 'Semua catatan audit yang tersimpan akan dihapus permanen. Lanjutkan?',
+                        confirmLabel: 'Bersihkan Semua',
+                        onConfirm: async () => {
+                          const res = await callBackend('admin_clear_audit_logs', getCredentials('admin'));
+                          showToast(res.message || 'Riwayat log dibersihkan.');
+                          await loadDashboard();
+                        },
+                      })
+                    }
+                  >
+                    Bersihkan Semua Log
+                  </Button>
+                ) : null}
+              </div>
+
+              <div className="divide-y divide-[#F4ECE1] rounded-2xl border border-[#EAE0D5] bg-white">
+                {dashboard.logs.length === 0 ? (
+                  <div className="py-10 text-center text-xs text-[#6C6259]">Belum ada log aktivitas.</div>
+                ) : (
+                  dashboard.logs.map((log) => (
+                    <div key={log.id} className="p-3.5 sm:px-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                      <div className="space-y-0.5 min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Badge tone="slate">{log.action}</Badge>
+                          <span className="text-xs font-bold text-[#221F1D]">{log.actorEmail}</span>
+                          <span className="text-[11px] text-[#857A70]">{log.createdAt}</span>
+                        </div>
+                        {log.metadata ? (
+                          <div className="text-[11px] font-mono text-[#6C6259] truncate">{log.metadata}</div>
+                        ) : null}
+                      </div>
+
+                      <Button
+                        size="xs"
+                        variant="ghost"
+                        icon={Trash2}
+                        aria-label="Hapus log"
+                        onClick={async () => {
+                          try {
+                            await callBackend('admin_delete_audit_log', {
+                              ...getCredentials('admin'),
+                              logId: log.id,
+                            });
+                            showToast('Log dihapus.');
+                            await loadDashboard();
+                          } catch (err) {
+                            showToast(err.message || 'Gagal menghapus log.', 'error');
+                          }
+                        }}
+                      />
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          ) : null}
+        </Card>
+
+        {/* SECTION 4: BURNT ORANGE CTA BANNER */}
+        <section className="rounded-2xl bg-gradient-to-r from-[#D96821] via-[#E1732B] to-[#C85919] text-white px-6 py-7 sm:px-10 sm:py-8 shadow-warm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <h2 className="text-xl sm:text-2xl font-black tracking-tight">
+              Sesuaikan nama instansi &amp; logo aplikasi?
+            </h2>
+            <p className="text-xs sm:text-sm text-white/85">
+              Unggah logo langsung ke Google Drive dan ubah identitas header secara real-time.
+            </p>
+          </div>
+          <Link to="/admin/settings" className="shrink-0">
+            <Button variant="white" size="lg">
+              <span>Pengaturan Branding</span>
+              <ArrowRight className="w-4 h-4" />
+            </Button>
+          </Link>
+        </section>
+      </main>
+
+      <EditorialFooter mode="admin" />
+
+      <Modal
+        open={viewCodeModal.open}
+        onClose={() => setViewCodeModal({ open: false, data: null })}
+        title={`Detail Kode Aktivasi #${viewCodeModal.data?.id || ''}`}
+        icon={Ticket}
+        maxWidth="max-w-md"
+      >
+        {viewCodeModal.data ? (
+          <div className="space-y-4">
+            <div className="rounded-2xl border border-[#EAE0D5] bg-[#FAF6F0] p-4 flex items-center justify-between gap-3">
+              <code className="text-lg font-black tracking-wider text-[#221F1D]">{viewCodeModal.data.code}</code>
+              <Button size="xs" variant="primary" icon={Copy} onClick={() => copyText(viewCodeModal.data.code, 'Kode')}>
+                Salin
+              </Button>
+            </div>
+            {viewCodeModal.data.reissued ? (
+              <NoticeBanner type="info">
+                Kode dibuatkan ulang secara otomatis dari catatan lama agar dapat disalin kembali.
+              </NoticeBanner>
+            ) : null}
+            <div className="text-xs space-y-1.5 text-[#6C6259]">
+              <div><strong>Email Tujuan:</strong> {viewCodeModal.data.assignedEmail || 'Bebas'}</div>
+              <div>
+                <strong>Status Pemakaian:</strong>{' '}
+                {viewCodeModal.data.usedCount > 0
+                  ? `Dipakai oleh ${viewCodeModal.data.usedByEmail}`
+                  : 'Belum digunakan'}
+              </div>
+            </div>
+          </div>
+        ) : null}
+      </Modal>
+
+      <Modal
+        open={expiryModal.open}
+        onClose={() => setExpiryModal({ open: false, codeId: null, value: '' })}
+        title={`Atur Masa Berlaku Kode #${expiryModal.codeId || ''}`}
+        icon={CalendarClock}
+        maxWidth="max-w-md"
+      >
+        <div className="space-y-4">
+          <InputField
+            label="Tanggal & Jam Kedaluwarsa (WIB)"
+            type="datetime-local"
+            value={expiryModal.value}
+            onChange={(e) => setExpiryModal((prev) => ({ ...prev, value: e.target.value }))}
+          />
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
+            <Button size="sm" variant="light" onClick={() => handleSaveExpiry('')}>
+              Hapus Batas Waktu
+            </Button>
+            <Button size="sm" variant="primary" onClick={() => handleSaveExpiry(expiryModal.value)}>
+              Simpan Perubahan
+            </Button>
+          </div>
+        </div>
+      </Modal>
+
+      <Modal
+        open={resetResultModal.open}
+        onClose={() => setResetResultModal({ open: false, data: null })}
+        title="Password Sementara Berhasil Dibuat"
+        icon={MailCheck}
+        maxWidth="max-w-md"
+        headerClass="bg-[#EEF5F4] border-b border-[#C9E0DD] text-[#284D48]"
+      >
+        {resetResultModal.data ? (
+          <div className="space-y-4">
+            <NoticeBanner type={resetResultModal.data.emailSent ? 'success' : 'warning'}>
+              {resetResultModal.data.emailSent
+                ? `Email pemberitahuan beserta sandi sementara telah dikirim otomatis ke ${resetResultModal.data.email}.`
+                : `Sandi sementara berhasil dibuat, tetapi pengiriman email mengalami kendala: ${
+                    resetResultModal.data.emailError || 'Periksa kuota MailApp.'
+                  }`}
+            </NoticeBanner>
+            <div className="space-y-1.5">
+              <div className="text-xs font-bold text-[#6C6259]">Salinan Kata Sandi Sementara (Wajib Diganti Saat Login):</div>
+              <div className="rounded-2xl border border-[#EAE0D5] bg-[#FAF6F0] p-3.5 flex items-center justify-between gap-3">
+                <code className="text-base font-black text-[#221F1D] select-all">
+                  {resetResultModal.data.temporaryPassword}
+                </code>
+                <Button
+                  size="xs"
+                  variant="light"
+                  icon={Copy}
+                  onClick={() => copyText(resetResultModal.data.temporaryPassword, 'Password sementara')}
+                >
+                  Salin
+                </Button>
+              </div>
+            </div>
+          </div>
+        ) : null}
+      </Modal>
+
+      <ConfirmModal
+        open={confirmState.open}
+        onClose={() => !confirmBusy && setConfirmState((prev) => ({ ...prev, open: false }))}
+        onConfirm={executeConfirm}
+        title={confirmState.title}
+        message={confirmState.message}
+        confirmLabel={confirmState.confirmLabel}
+        confirmVariant={confirmState.variant}
+        loading={confirmBusy}
+      />
+    </div>
+  );
+}

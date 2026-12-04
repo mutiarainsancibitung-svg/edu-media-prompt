@@ -1,0 +1,17 @@
+# Dependencies & build output
+node_modules/
+dist/
+.vite/
+
+# Local environment secrets
+.env
+.env.local
+.env.*.local
+
+# Generated SQL migration outputs (contains real emails/hashes/codes)
+migration/output/
+
+# Editor & OS files
+.DS_Store
+Thumbs.db
+*.log
