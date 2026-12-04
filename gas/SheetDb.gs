@@ -296,15 +296,20 @@ function cloneRowList(rows) {
 
 function mapRawMatrixToObjects(sheetName, values, startRowIndex) {
   var headers = SHEET_SCHEMAS[sheetName];
-  var out = new Array(values.length);
+  var out = [];
   for (var r = 0; r < values.length; r++) {
     var rowArr = values[r];
     var obj = {};
+    var hasAny = false;
     for (var c = 0; c < headers.length; c++) {
-      obj[headers[c]] = unsanitizeCell(rowArr[c]);
+      var cellVal = unsanitizeCell(rowArr[c]);
+      if (cellVal !== '') hasAny = true;
+      obj[headers[c]] = cellVal;
     }
-    obj._rowIndex = startRowIndex + r;
-    out[r] = obj;
+    if (hasAny) {
+      obj._rowIndex = startRowIndex + r;
+      out.push(obj);
+    }
   }
   return out;
 }
@@ -329,7 +334,9 @@ function dbReadAll(sheetName, options) {
     var fromCache = readTableFromScriptCache(sheetName);
     if (fromCache) {
       _MEM_TABLES[sheetName] = fromCache;
-      _MEM_NEXT_IDS[sheetName] = computeMaxId(fromCache) + 1;
+      if (SHEET_SCHEMAS[sheetName][0] === 'id') {
+        _MEM_NEXT_IDS[sheetName] = computeMaxId(fromCache) + 1;
+      }
       return cloneRowList(fromCache);
     }
   }
@@ -345,7 +352,9 @@ function dbReadAll(sheetName, options) {
   }
 
   _MEM_TABLES[sheetName] = out;
-  _MEM_NEXT_IDS[sheetName] = computeMaxId(out) + 1;
+  if (headers[0] === 'id') {
+    _MEM_NEXT_IDS[sheetName] = computeMaxId(out) + 1;
+  }
   writeTableToScriptCache(sheetName, out);
   return cloneRowList(out);
 }
@@ -446,7 +455,8 @@ function dbInsertMany(sheetName, records) {
 
   var sheet = getDbSheet(sheetName);
   var headers = SHEET_SCHEMAS[sheetName];
-  var nextId = dbNextId(sheetName);
+  var hasIdCol = headers[0] === 'id';
+  var nextId = hasIdCol ? dbNextId(sheetName) : 0;
   var startRow = Math.max(2, sheet.getLastRow() + 1);
   var matrix = new Array(records.length);
   var createdObjs = new Array(records.length);
@@ -455,14 +465,16 @@ function dbInsertMany(sheetName, records) {
   for (var r = 0; r < records.length; r++) {
     var src = records[r] || {};
     var copy = cloneRowObj(src);
-    if (!copy.id) {
-      copy.id = String(nextId);
-      nextId += 1;
-    } else {
-      copy.id = String(copy.id);
+    if (hasIdCol) {
+      if (!copy.id) {
+        copy.id = String(nextId);
+        nextId += 1;
+      } else {
+        copy.id = String(copy.id);
+      }
+      var numId = Number(copy.id || 0);
+      if (numId > maxAssignedId) maxAssignedId = numId;
     }
-    var numId = Number(copy.id || 0);
-    if (numId > maxAssignedId) maxAssignedId = numId;
 
     var normalizedObj = {};
     for (var h = 0; h < headers.length; h++) {
@@ -478,8 +490,18 @@ function dbInsertMany(sheetName, records) {
   targetRange.setNumberFormat('@');
   targetRange.setValues(matrix);
 
-  var updatedNextId = Math.max(nextId, maxAssignedId + 1);
-  _MEM_NEXT_IDS[sheetName] = updatedNextId;
+  if (hasIdCol) {
+    var updatedNextId = Math.max(nextId, maxAssignedId + 1);
+    _MEM_NEXT_IDS[sheetName] = updatedNextId;
+    var cache = getScriptCacheSafe();
+    if (cache) {
+      try {
+        cache.put(CACHE_SEQ_PREFIX + sheetName, String(updatedNextId), CACHE_TABLE_TTL);
+      } catch (e) {
+        // Abaikan
+      }
+    }
+  }
 
   if (_MEM_TABLES[sheetName]) {
     for (var k = 0; k < createdObjs.length; k++) {
@@ -487,14 +509,6 @@ function dbInsertMany(sheetName, records) {
     }
   }
 
-  var cache = getScriptCacheSafe();
-  if (cache) {
-    try {
-      cache.put(CACHE_SEQ_PREFIX + sheetName, String(updatedNextId), CACHE_TABLE_TTL);
-    } catch (e) {
-      // Abaikan
-    }
-  }
   invalidateSheetCache(sheetName, true);
   return createdObjs;
 }
@@ -527,6 +541,7 @@ function dbUpdateRowByIndex(sheetName, rowIndex, updater) {
   if (!currentObj) {
     var rawRow = sheet.getRange(idx, 1, 1, headers.length).getValues()[0];
     currentObj = mapRawMatrixToObjects(sheetName, [rawRow], idx)[0];
+    if (!currentObj) return false;
   }
 
   var updated = typeof updater === 'function' ? updater(currentObj) : currentObj;
@@ -654,7 +669,7 @@ function getAppSetting(key, fallback) {
 function saveAppSetting(key, value) {
   var nowStr = formatWibDateTime();
   var existing = dbFindOne('app_settings', function (s) {
-    return String(s.setting_key) === key;
+    return String(s.setting_key) === String(key);
   });
   if (existing) {
     dbUpdateRowByIndex('app_settings', existing._rowIndex, function (row) {
@@ -664,7 +679,7 @@ function saveAppSetting(key, value) {
     });
   } else {
     dbInsert('app_settings', {
-      setting_key: key,
+      setting_key: String(key),
       setting_value: String(value),
       updated_at: nowStr
     });
@@ -700,16 +715,16 @@ function getEffectiveDeviceLimit(userId, settingsMap) {
   return getGlobalDeviceLimit(map);
 }
 
-function writeAuditLog(actorUserId, actionName, targetUserId, detailsObj) {
+function writeAuditLog(actorUserId, actionName, targetUserId, metadataObj) {
   try {
     dbInsert('audit_logs', {
       actor_user_id: actorUserId ? String(actorUserId) : '',
-      action: actionName,
+      action: String(actionName || ''),
       target_user_id: targetUserId ? String(targetUserId) : '',
-      details_json: detailsObj ? JSON.stringify(detailsObj) : '',
+      metadata: metadataObj ? JSON.stringify(metadataObj) : '',
       created_at: formatWibDateTime()
     });
   } catch (err) {
-    // Jangan sampai kegagalan logging mematahkan alur utama
+    Logger.log('MIM audit log error: ' + err.message);
   }
 }

@@ -51,7 +51,7 @@ function handleAdminDashboard(payload) {
             os: String(dev.operating_system || ''),
             type: String(dev.device_type || ''),
             lastSeenAt: String(dev.last_seen_at || ''),
-            createdAt: String(dev.created_at || '')
+            createdAt: String(dev.first_seen_at || dev.created_at || '')
           });
           activeDevices++;
         }
