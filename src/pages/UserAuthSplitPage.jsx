@@ -17,6 +17,7 @@ export default function UserAuthSplitPage() {
 
   const initialRef = (searchParams.get('ref') || '').toUpperCase().trim();
   const validInitialRef = /^MIMR-[A-HJ-NP-Z2-9]{8}$/.test(initialRef) ? initialRef : '';
+  const initialInvitationName = (searchParams.get('name') || '').trim();
   const initialInvitationEmail = (searchParams.get('email') || '').trim().toLowerCase();
   const initialInvitationCode = (searchParams.get('code') || '').trim().toUpperCase();
 
@@ -31,7 +32,7 @@ export default function UserAuthSplitPage() {
 
   // State Registrasi
   const [regForm, setRegForm] = useState({
-    name: '',
+    name: initialInvitationName,
     email: initialInvitationEmail,
     activationCode: initialInvitationCode,
     referralCode: validInitialRef,

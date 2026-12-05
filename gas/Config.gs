@@ -124,7 +124,9 @@ var SHEET_SCHEMAS = {
     'decision_email_sent',
     'decision_email_error',
     'decision_email_sent_at',
-    'created_at'
+    'created_at',
+    'issued_code_id',
+    'issued_code_encrypted'
   ]
 };
 

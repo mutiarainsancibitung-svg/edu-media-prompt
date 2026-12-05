@@ -69,6 +69,92 @@ function handleSubmitPaymentVerification(payload) {
   }
 }
 
+function ensureVerificationAccessCode(verification, adminUserId) {
+  var targetEmail = normalizeEmail(verification.email);
+  var targetName = String(verification.full_name || '').trim();
+  var existingEnc = String(verification.issued_code_encrypted || '').trim();
+  var existingCodeId = verification.issued_code_id ? Number(verification.issued_code_id) : null;
+
+  var allCodes = dbReadAll('access_codes');
+  var hashSet = {};
+  var reusableCode = '';
+  var reusableId = existingCodeId;
+
+  for (var i = 0; i < allCodes.length; i++) {
+    hashSet[String(allCodes[i].code_hash)] = true;
+  }
+
+  if (existingEnc) {
+    var decodedStored = decryptAccessCode(existingEnc);
+    if (decodedStored) {
+      reusableCode = decodedStored;
+      if (!reusableId) {
+        var storedHash = hashAccessCode(decodedStored);
+        for (var j = 0; j < allCodes.length; j++) {
+          if (constantTimeEquals(String(allCodes[j].code_hash), storedHash)) {
+            reusableId = Number(allCodes[j].id);
+            break;
+          }
+        }
+      }
+    }
+  }
+
+  if (!reusableCode && targetEmail) {
+    for (var k = 0; k < allCodes.length; k++) {
+      var row = allCodes[k];
+      if (
+        normalizeEmail(row.assigned_email) === targetEmail &&
+        String(row.status) === 'active' &&
+        Number(row.used_count || 0) < Number(row.max_uses || 1)
+      ) {
+        var decExisting = decryptAccessCode(row.code_encrypted);
+        if (decExisting) {
+          reusableCode = decExisting;
+          reusableId = Number(row.id);
+          existingEnc = String(row.code_encrypted || '');
+          break;
+        }
+      }
+    }
+  }
+
+  if (reusableCode) {
+    return {
+      code: reusableCode,
+      codeId: reusableId || '',
+      codeEncrypted: existingEnc || encryptAccessCode(reusableCode),
+      createdNew: false
+    };
+  }
+
+  var freshCode = generateUniqueActivationCode(hashSet);
+  var freshEnc = encryptAccessCode(freshCode);
+  var inserted = dbInsert('access_codes', {
+    code_hash: hashAccessCode(freshCode),
+    code_encrypted: freshEnc,
+    assigned_email: targetEmail,
+    created_by: Number(adminUserId),
+    expires_at: '',
+    max_uses: '1',
+    used_count: '0',
+    used_by_user_id: '',
+    used_at: '',
+    status: 'active',
+    created_at: formatWibDateTime(),
+    assigned_name: targetName,
+    max_devices: '',
+    account_expires_at: ''
+  });
+
+  return {
+    code: freshCode,
+    codeId: Number(inserted.id),
+    codeEncrypted: freshEnc,
+    createdNew: true
+  };
+}
+
 function handleAdminReviewPaymentVerification(payload) {
   try {
     var auth = requireAuthenticatedSession(payload.sessionToken, payload.deviceToken, ['admin']);
@@ -88,8 +174,12 @@ function handleAdminReviewPaymentVerification(payload) {
     }
 
     var reviewedAt = formatWibDateTime();
+    var issued = null;
 
     var updated = withDbLock(function () {
+      if (newStatus === 'approved') {
+        issued = ensureVerificationAccessCode(verification, auth.user.id);
+      }
       return dbUpdateWhere('payment_verifications', function (row) {
         return Number(row.id) === verificationId;
       }, function (row) {
@@ -97,6 +187,10 @@ function handleAdminReviewPaymentVerification(payload) {
         row.admin_note = adminNote;
         row.reviewed_by = String(auth.user.id);
         row.reviewed_at = reviewedAt;
+        if (issued) {
+          row.issued_code_id = String(issued.codeId || '');
+          row.issued_code_encrypted = issued.codeEncrypted;
+        }
         return row;
       });
     });
@@ -107,15 +201,30 @@ function handleAdminReviewPaymentVerification(payload) {
 
     var emailSent = false;
     var emailError = '';
+    var targetEmail = normalizeEmail(verification.email);
+    var targetName = String(verification.full_name || 'Pengguna');
     var baseUrl = getAllowedAppBaseUrl(payload.appOrigin);
+    var registrationUrl =
+      baseUrl && issued && issued.code
+        ? baseUrl +
+          '/register?email=' +
+          encodeURIComponent(targetEmail) +
+          '&code=' +
+          encodeURIComponent(issued.code) +
+          '&name=' +
+          encodeURIComponent(targetName)
+        : '';
+
     try {
       sendPaymentVerificationDecisionEmail({
-        to: normalizeEmail(verification.email),
-        fullName: String(verification.full_name || 'Pengguna'),
+        to: targetEmail,
+        fullName: targetName,
         status: newStatus,
         adminNote: adminNote,
         reviewedAt: reviewedAt,
         appName: getAppSetting('app_name', CONFIG_DEFAULTS.DEFAULT_APP_NAME),
+        accessCode: issued ? issued.code : '',
+        registrationUrl: registrationUrl,
         loginUrl: baseUrl ? baseUrl + '/login' : '',
         verificationUrl: baseUrl ? baseUrl + '/verification' : ''
       });
@@ -138,23 +247,27 @@ function handleAdminReviewPaymentVerification(payload) {
     writeAuditLog(auth.user.id, 'payment_verification_' + newStatus, null, {
       verification_id: verificationId,
       email: String(verification.email || ''),
+      issued_code_id: issued ? Number(issued.codeId || 0) : null,
       email_sent: emailSent,
       email_error: emailError || null,
       note: adminNote || null
     });
 
     var decisionMessage = newStatus === 'approved'
-      ? 'Pembayaran disetujui.'
+      ? 'Pembayaran disetujui. Kode aktivasi: ' + (issued ? issued.code : '-') + '.'
       : 'Pengajuan pembayaran ditolak.';
     return jsonOk({
       id: verificationId,
       status: newStatus,
-      email: String(verification.email || ''),
+      email: targetEmail,
+      accessCode: issued ? issued.code : '',
+      issuedCodeId: issued && issued.codeId ? Number(issued.codeId) : null,
+      registrationUrl: registrationUrl,
       emailSent: emailSent,
       emailError: emailError
     }, emailSent
       ? decisionMessage + ' Email keputusan telah dikirim ke pengguna.'
-      : decisionMessage + ' Status tersimpan, tetapi email gagal dikirim.');
+      : decisionMessage + ' Status & kode tersimpan, tetapi email gagal dikirim.');
   } catch (err) {
     return jsonError(err.code || 'ERROR', err.message || 'Gagal memperbarui status verifikasi.');
   }

@@ -1710,7 +1710,7 @@ export default function AdminDashboardPage() {
                   <thead className="bg-[#F8FAFC] text-left text-[11px] font-extrabold uppercase tracking-wider text-[#475569]">
                     <tr>
                       <th className="px-4 py-3">ID &amp; Tujuan</th>
-                      <th className="px-4 py-3">Status</th>
+                      <th className="px-4 py-3">Status &amp; Kode Aktivasi</th>
                       <th className="px-4 py-3">Kedaluwarsa</th>
                       <th className="px-4 py-3">Dipakai Oleh</th>
                       <th className="px-4 py-3 text-right">Aksi</th>
@@ -1857,7 +1857,7 @@ export default function AdminDashboardPage() {
                       <th className="px-4 py-3">Pendaftar</th>
                       <th className="px-4 py-3">Perangkat &amp; Instansi</th>
                       <th className="px-4 py-3">Bukti Pembayaran</th>
-                      <th className="px-4 py-3">Status</th>
+                      <th className="px-4 py-3">Status &amp; Kode Aktivasi</th>
                       <th className="px-4 py-3 text-right">Aksi</th>
                     </tr>
                   </thead>
@@ -1902,7 +1902,51 @@ export default function AdminDashboardPage() {
                             </td>
                             <td className="px-4 py-3">
                               <Badge tone={statusTone}>{statusLabel}</Badge>
-                              {item.adminNote ? <div className="text-[11px] text-[#64748B] mt-1 max-w-[220px]">{item.adminNote}</div> : null}
+                              {item.status === 'approved' ? (
+                                item.issuedCode ? (
+                                  <div className="mt-2 rounded-xl border border-[#BFDBFE] bg-[#EFF6FF]/85 p-2.5 space-y-1.5 max-w-[260px]">
+                                    <div className="flex items-center justify-between gap-2">
+                                      <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#1E40AF]">
+                                        Kode Aktivasi
+                                      </span>
+                                      <Badge tone={item.issuedCodeUsed ? 'slate' : 'green'}>
+                                        {item.issuedCodeUsed ? 'Sudah Dipakai' : 'Siap Dipakai'}
+                                      </Badge>
+                                    </div>
+                                    <div className="font-mono text-xs sm:text-sm font-black tracking-wider text-[#1D4ED8] select-all">
+                                      {item.issuedCode}
+                                    </div>
+                                    <div className="flex flex-wrap gap-1.5 pt-0.5">
+                                      <button
+                                        type="button"
+                                        onClick={() => copyText(item.issuedCode, 'Kode aktivasi')}
+                                        className="inline-flex items-center gap-1 rounded-lg bg-white border border-[#BFDBFE] hover:bg-[#DBEAFE] px-2 py-1 text-[11px] font-bold text-[#1D4ED8] transition-colors"
+                                      >
+                                        <Copy className="w-3 h-3" />
+                                        Salin Kode
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          copyText(
+                                            `${activeAppBaseUrl}/register?email=${encodeURIComponent(item.email)}&code=${encodeURIComponent(item.issuedCode)}&name=${encodeURIComponent(item.fullName)}`,
+                                            'Link pendaftaran'
+                                          )
+                                        }
+                                        className="inline-flex items-center gap-1 rounded-lg bg-white border border-[#BFDBFE] hover:bg-[#DBEAFE] px-2 py-1 text-[11px] font-bold text-[#1D4ED8] transition-colors"
+                                      >
+                                        <Share2 className="w-3 h-3" />
+                                        Salin Link
+                                      </button>
+                                    </div>
+                                  </div>
+                                ) : (
+                                  <div className="mt-1.5 text-[11px] font-bold text-amber-700">
+                                    Kode aktivasi belum diterbitkan — klik tombol di kanan.
+                                  </div>
+                                )
+                              ) : null}
+                              {item.adminNote ? <div className="text-[11px] text-[#64748B] mt-1.5 max-w-[240px]">{item.adminNote}</div> : null}
                               {item.reviewedAt ? <div className="text-[11px] text-[#94A3B8] mt-1">{item.reviewedAt}</div> : null}
                               {!isPending ? (
                                 <div className={`text-[11px] font-bold mt-1 ${item.decisionEmailSent ? 'text-emerald-700' : 'text-amber-700'}`}>
@@ -1921,12 +1965,12 @@ export default function AdminDashboardPage() {
                                     icon={CheckCircle2}
                                     onClick={() =>
                                       runConfirmedAction({
-                                        title: 'Setujui Pembayaran & Kirim Email',
-                                        message: `Tandai bukti pembayaran ${item.fullName} (${item.email}) sebagai DITERIMA dan kirim email konfirmasi ke pengguna?`,
-                                        confirmLabel: 'Setujui & Kirim Email',
+                                        title: 'Setujui Pembayaran & Terbitkan Kode',
+                                        message: `Tandai bukti pembayaran ${item.fullName} (${item.email}) sebagai DITERIMA, terbitkan kode aktivasi otomatis, dan kirim email ke pengguna?`,
+                                        confirmLabel: 'Setujui & Kirim Kode',
                                         variant: 'emerald',
                                         noteLabel: 'Catatan untuk Pendaftar (Opsional)',
-                                        notePlaceholder: 'Contoh: Pembayaran terverifikasi. Silakan lanjutkan login menggunakan akun Anda.',
+                                        notePlaceholder: 'Contoh: Pembayaran terverifikasi. Silakan gunakan kode aktivasi untuk mendaftar.',
                                         onConfirm: async (note) => {
                                           const res = await callBackend('admin_review_payment_verification', {
                                             ...getCredentials('admin'),
@@ -1935,6 +1979,18 @@ export default function AdminDashboardPage() {
                                             adminNote: note || '',
                                             appOrigin: activeAppBaseUrl,
                                           });
+                                          if (res.data?.accessCode) {
+                                            setViewCodeModal({
+                                              open: true,
+                                              data: {
+                                                id: res.data.issuedCodeId || item.id,
+                                                code: res.data.accessCode,
+                                                assignedEmail: item.email,
+                                                usedCount: 0,
+                                                registrationUrl: res.data.registrationUrl || '',
+                                              },
+                                            });
+                                          }
                                           showToast(
                                             res.message || 'Pembayaran disetujui.',
                                             res.data?.emailSent ? 'success' : 'error',
@@ -1987,13 +2043,22 @@ export default function AdminDashboardPage() {
                                   ) : null}
                                   <Button
                                     size="xs"
-                                    variant="soft"
+                                    variant={item.status === 'approved' && !item.issuedCode ? 'primary' : 'soft'}
                                     icon={MailCheck}
                                     onClick={() =>
                                       runConfirmedAction({
-                                        title: 'Kirim Ulang Email Keputusan',
-                                        message: `Kirim ulang email status ${statusLabel.toLowerCase()} kepada ${item.email}?`,
-                                        confirmLabel: 'Kirim Ulang',
+                                        title:
+                                          item.status === 'approved' && !item.issuedCode
+                                            ? 'Terbitkan Kode Aktivasi & Kirim Email'
+                                            : 'Kirim Ulang Email Keputusan',
+                                        message:
+                                          item.status === 'approved' && !item.issuedCode
+                                            ? `Terbitkan kode aktivasi untuk ${item.fullName} (${item.email}) dan kirimkan melalui email?`
+                                            : `Kirim ulang email status ${statusLabel.toLowerCase()} kepada ${item.email}?`,
+                                        confirmLabel:
+                                          item.status === 'approved' && !item.issuedCode
+                                            ? 'Buat Kode & Kirim'
+                                            : 'Kirim Ulang',
                                         variant: 'primary',
                                         noteLabel: 'Catatan Admin untuk Email (Opsional)',
                                         notePlaceholder: 'Tulis catatan tambahan jika perlu...',
@@ -2006,6 +2071,19 @@ export default function AdminDashboardPage() {
                                             adminNote: note !== undefined ? note : item.adminNote || '',
                                             appOrigin: activeAppBaseUrl,
                                           });
+                                          if (res.data?.accessCode) {
+                                            setViewCodeModal({
+                                              open: true,
+                                              data: {
+                                                id: res.data.issuedCodeId || item.id,
+                                                code: res.data.accessCode,
+                                                assignedEmail: item.email,
+                                                usedCount: item.issuedCodeUsed ? 1 : 0,
+                                                usedByEmail: item.issuedCodeUsed ? item.email : '',
+                                                registrationUrl: res.data.registrationUrl || '',
+                                              },
+                                            });
+                                          }
                                           showToast(
                                             res.message || 'Email keputusan diproses.',
                                             res.data?.emailSent ? 'success' : 'error',
@@ -2016,7 +2094,11 @@ export default function AdminDashboardPage() {
                                       })
                                     }
                                   >
-                                    {item.decisionEmailSent ? 'Kirim Ulang' : 'Kirim Ulang Email'}
+                                    {item.status === 'approved' && !item.issuedCode
+                                      ? 'Buat Kode & Kirim Email'
+                                      : item.decisionEmailSent
+                                        ? 'Kirim Ulang'
+                                        : 'Kirim Ulang Email'}
                                   </Button>
                                 </div>
                               )}
@@ -2152,6 +2234,22 @@ export default function AdminDashboardPage() {
                   : 'Belum digunakan'}
               </div>
             </div>
+            {viewCodeModal.data.registrationUrl ? (
+              <div className="rounded-xl border border-[#BFDBFE] bg-[#EFF6FF] p-3 space-y-2">
+                <div className="text-[11px] font-extrabold text-[#1E40AF]">Link Pendaftaran Otomatis</div>
+                <div className="text-[11px] font-mono text-[#1D4ED8] break-all">
+                  {viewCodeModal.data.registrationUrl}
+                </div>
+                <Button
+                  size="xs"
+                  variant="soft"
+                  icon={Share2}
+                  onClick={() => copyText(viewCodeModal.data.registrationUrl, 'Link pendaftaran')}
+                >
+                  Salin Link Pendaftaran
+                </Button>
+              </div>
+            ) : null}
           </div>
         ) : null}
       </Modal>

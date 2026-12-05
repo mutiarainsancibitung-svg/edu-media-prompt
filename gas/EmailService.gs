@@ -226,6 +226,8 @@ function sendPaymentVerificationDecisionEmail(opts) {
   var safeName = escapeHtmlEmail(opts.fullName || 'Pengguna');
   var safeNote = escapeHtmlEmail(opts.adminNote || '');
   var safeReviewedAt = escapeHtmlEmail(opts.reviewedAt || formatWibDateTime());
+  var safeAccessCode = escapeHtmlEmail(opts.accessCode || '');
+  var safeRegUrl = escapeHtmlEmail(opts.registrationUrl || '');
   var safeLoginUrl = escapeHtmlEmail(opts.loginUrl || '');
   var safeVerificationUrl = escapeHtmlEmail(opts.verificationUrl || '');
   var statusLabel = approved ? 'DITERIMA' : 'DITOLAK';
@@ -233,8 +235,27 @@ function sendPaymentVerificationDecisionEmail(opts) {
   var statusBg = approved ? '#ecfdf5' : '#fff1f2';
   var statusBorder = approved ? '#a7f3d0' : '#fecdd3';
 
+  var codeHtml = '';
+  if (approved && safeAccessCode) {
+    codeHtml =
+      '<div style="margin:18px 0;padding:18px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:12px;text-align:center;">' +
+      '<div style="font-size:11px;font-weight:700;color:#1e40af;letter-spacing:1px;text-transform:uppercase;">Kode Aktivasi Akun Anda</div>' +
+      '<div style="font-size:26px;font-weight:900;letter-spacing:2px;color:#1d4ed8;font-family:monospace;margin-top:7px;">' + safeAccessCode + '</div>' +
+      '<div style="font-size:12px;color:#475569;margin-top:7px;">Gunakan kode ini untuk mendaftarkan akun Anda di portal aplikasi.</div>' +
+      '</div>';
+  }
+
   var actionHtml = '';
-  if (approved && safeLoginUrl) {
+  if (approved && safeRegUrl) {
+    actionHtml =
+      '<div style="margin:22px 0;text-align:center;">' +
+      '<a href="' + safeRegUrl + '" style="display:inline-block;background:#2563eb;color:#ffffff;text-decoration:none;font-weight:700;padding:13px 24px;border-radius:12px;font-size:14px;">Daftar &amp; Aktifkan Akun Sekarang</a>' +
+      '</div>' +
+      '<p style="font-size:12px;color:#64748b;word-break:break-all;text-align:center;">Link pendaftaran otomatis: ' + safeRegUrl + '</p>' +
+      (safeLoginUrl
+        ? '<p style="font-size:12px;color:#64748b;text-align:center;">Sudah pernah mendaftar? Masuk di <a href="' + safeLoginUrl + '" style="color:#1d4ed8;font-weight:700;">' + safeLoginUrl + '</a></p>'
+        : '');
+  } else if (approved && safeLoginUrl) {
     actionHtml =
       '<div style="margin:22px 0;text-align:center;">' +
       '<a href="' + safeLoginUrl + '" style="display:inline-block;background:#2563eb;color:#ffffff;text-decoration:none;font-weight:700;padding:13px 24px;border-radius:12px;font-size:14px;">Buka Portal Aplikasi</a>' +
@@ -257,8 +278,9 @@ function sendPaymentVerificationDecisionEmail(opts) {
     '<div style="font-size:12px;color:#64748b;margin-top:7px;">Ditinjau pada ' + safeReviewedAt + ' WIB</div>' +
     '</div>' +
     (approved
-      ? '<p>Pembayaran Anda telah dinyatakan <strong>valid dan diterima</strong>. Simpan email ini sebagai konfirmasi resmi bahwa proses verifikasi pembayaran Anda telah selesai.</p>'
+      ? '<p>Pembayaran Anda telah dinyatakan <strong>valid dan diterima</strong>. Simpan kode aktivasi di bawah ini lalu klik tombol pendaftaran untuk mulai menggunakan aplikasi.</p>'
       : '<p>Pengajuan Anda belum dapat diterima pada pemeriksaan saat ini. Silakan periksa catatan admin di bawah, lalu kirim ulang pengajuan dan bukti pembayaran Anda.</p>') +
+    codeHtml +
     (safeNote ? '<div style="margin:16px 0;padding:14px;background:#f8fafc;border-left:4px solid ' + (approved ? '#10b981' : '#f43f5e') + ';border-radius:8px;"><strong>Catatan Admin:</strong><br>' + safeNote + '</div>' : '') +
     actionHtml;
 
@@ -266,8 +288,10 @@ function sendPaymentVerificationDecisionEmail(opts) {
     'Halo ' + (opts.fullName || 'Pengguna') + ',\n\n' +
     'Status verifikasi pembayaran Anda di ' + appName + ': ' + statusLabel + '\n' +
     'Ditinjau pada: ' + (opts.reviewedAt || formatWibDateTime()) + ' WIB\n' +
+    (approved && opts.accessCode ? 'Kode Aktivasi Anda: ' + opts.accessCode + '\n' : '') +
+    (approved && opts.registrationUrl ? 'Link Pendaftaran (terisi otomatis): ' + opts.registrationUrl + '\n' : '') +
     (opts.adminNote ? 'Catatan Admin: ' + opts.adminNote + '\n' : '') +
-    (approved && opts.loginUrl ? 'Buka portal aplikasi: ' + opts.loginUrl + '\n' : '') +
+    (approved && opts.loginUrl ? 'Portal login: ' + opts.loginUrl + '\n' : '') +
     (!approved && opts.verificationUrl ? 'Kirim ulang bukti: ' + opts.verificationUrl + '\n' : '');
 
   MailApp.sendEmail({

@@ -112,8 +112,18 @@ function handleAdminDashboard(payload) {
     var availableCodes = 0;
     var nowMs = Date.now();
     var codeItems = [];
+    var codeById = {};
+    var codeByAssignedEmail = {};
     for (var c = 0; c < allCodes.length; c++) {
       var codeRow = allCodes[c];
+      codeById[String(codeRow.id)] = codeRow;
+      var assignedKey = normalizeEmail(codeRow.assigned_email);
+      if (assignedKey) {
+        var existingByMail = codeByAssignedEmail[assignedKey];
+        if (!existingByMail || String(codeRow.status) === 'active' || Number(codeRow.id) > Number(existingByMail.id)) {
+          codeByAssignedEmail[assignedKey] = codeRow;
+        }
+      }
       var expDate = parseWibDateTime(codeRow.expires_at);
       var isExpired = expDate && expDate.getTime() <= nowMs;
       var status = String(codeRow.status || 'active');
@@ -156,6 +166,30 @@ function handleAdminDashboard(payload) {
       var verificationStatus = String(verification.status || 'pending');
       if (verificationStatus === 'pending') pendingVerifications++;
       var reviewer = userById[String(verification.reviewed_by)] || null;
+
+      var matchedCodeRow = null;
+      var resolvedIssuedCode = '';
+      if (verification.issued_code_id && codeById[String(verification.issued_code_id)]) {
+        matchedCodeRow = codeById[String(verification.issued_code_id)];
+      }
+      if (verification.issued_code_encrypted) {
+        try {
+          resolvedIssuedCode = decryptAccessCode(verification.issued_code_encrypted);
+        } catch (decErr) {
+          resolvedIssuedCode = '';
+        }
+      }
+      if (!matchedCodeRow && verificationStatus === 'approved') {
+        matchedCodeRow = codeByAssignedEmail[normalizeEmail(verification.email)] || null;
+      }
+      if (!resolvedIssuedCode && matchedCodeRow && matchedCodeRow.code_encrypted) {
+        try {
+          resolvedIssuedCode = decryptAccessCode(matchedCodeRow.code_encrypted);
+        } catch (decErr2) {
+          resolvedIssuedCode = '';
+        }
+      }
+
       verificationItems.push({
         id: Number(verification.id),
         fullName: String(verification.full_name || ''),
@@ -172,6 +206,10 @@ function handleAdminDashboard(payload) {
         decisionEmailSent: String(verification.decision_email_sent || '') === '1',
         decisionEmailError: String(verification.decision_email_error || ''),
         decisionEmailSentAt: String(verification.decision_email_sent_at || ''),
+        issuedCode: resolvedIssuedCode,
+        issuedCodeId: matchedCodeRow ? Number(matchedCodeRow.id) : (verification.issued_code_id ? Number(verification.issued_code_id) : null),
+        issuedCodeStatus: matchedCodeRow ? String(matchedCodeRow.status || '') : '',
+        issuedCodeUsed: matchedCodeRow ? Number(matchedCodeRow.used_count || 0) > 0 : false,
         createdAt: String(verification.created_at || '')
       });
     }
