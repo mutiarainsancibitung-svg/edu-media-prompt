@@ -23,6 +23,7 @@ export async function callBackend(action, payload = {}) {
           appName: 'Edu-Prompt Media',
           appTagline: 'by Sulthan Hadist',
           appCredit: 'by Sulthan Hadist',
+          appBaseUrl: 'https://generatormedia.sditmutiarainsan.sch.id',
           appLogoUrl: '/default-logo.png',
           appLogoFileName: 'default-logo.png',
           installed: true,

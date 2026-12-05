@@ -3,12 +3,23 @@ import { callBackend } from '../services/apiClient';
 
 const BrandingContext = createContext(null);
 
-const BRANDING_CACHE_KEY = 'edu_prompt_branding_cache_v2';
+const BRANDING_CACHE_KEY = 'edu_prompt_branding_cache_v3';
+
+export const DEFAULT_APP_BASE_URL = 'https://generatormedia.sditmutiarainsan.sch.id';
+
+export function normalizeAppBaseUrl(rawUrl) {
+  const raw = String(rawUrl || '').trim();
+  if (!raw) return '';
+  const withScheme = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
+  const match = withScheme.match(/^(https?:\/\/[a-zA-Z0-9.-]+(?::\d+)?)(?:\/.*)?$/);
+  return match ? match[1].toLowerCase() : '';
+}
 
 const DEFAULT_BRANDING = {
   appName: 'Edu-Prompt Media',
   appTagline: 'by Sulthan Hadist',
   appCredit: 'by Sulthan Hadist',
+  appBaseUrl: DEFAULT_APP_BASE_URL,
   appLogoUrl: '/default-logo.png',
   appLogoFileName: 'default-logo.png',
   maxDevicesPerUser: 1,
@@ -59,6 +70,7 @@ export function BrandingProvider({ children }) {
         appName: d.appName || 'Edu-Prompt Media',
         appTagline: d.appTagline ?? 'by Sulthan Hadist',
         appCredit: d.appCredit ?? 'by Sulthan Hadist',
+        appBaseUrl: normalizeAppBaseUrl(d.appBaseUrl) || DEFAULT_APP_BASE_URL,
         appLogoUrl: resolvedLogo,
         appLogoFileName: d.appLogoFileName || '',
         maxDevicesPerUser:

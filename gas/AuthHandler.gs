@@ -192,6 +192,7 @@ function handleGetPublicConfig() {
     appName: settings.app_name || CONFIG_DEFAULTS.DEFAULT_APP_NAME,
     appTagline: settings.app_tagline !== undefined ? settings.app_tagline : CONFIG_DEFAULTS.DEFAULT_APP_TAGLINE,
     appCredit: settings.app_credit !== undefined ? settings.app_credit : CONFIG_DEFAULTS.DEFAULT_APP_CREDIT,
+    appBaseUrl: getAllowedAppBaseUrl('', settings),
     appLogoUrl: logoUrl,
     appLogoFileName: settings.app_logo || '',
     maxDevicesPerUser: getGlobalDeviceLimit(settings),

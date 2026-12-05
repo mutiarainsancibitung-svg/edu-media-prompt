@@ -280,6 +280,17 @@ function upgradeDatabaseSchema() {
     if (!getAppSetting('max_devices_per_user', '')) {
       saveAppSetting('max_devices_per_user', String(CONFIG_DEFAULTS.MAX_DEVICES_PER_USER));
     }
+    if (!getAppSetting('app_base_url', '')) {
+      var propUrl = normalizeAppBaseUrl(getScriptProp('APP_BASE_URL', ''));
+      var seedUrl =
+        propUrl && propUrl.indexOf('.pages.dev') === -1
+          ? propUrl
+          : CONFIG_DEFAULTS.DEFAULT_APP_URL;
+      saveAppSetting('app_base_url', seedUrl);
+      if (!propUrl || propUrl.indexOf('.pages.dev') !== -1) {
+        setScriptProp('APP_BASE_URL', seedUrl);
+      }
+    }
 
     invalidateAllSheetCaches();
     removeCachedKey('edu_schema_sync_v2');
@@ -289,7 +300,7 @@ function upgradeDatabaseSchema() {
     return {
       sheets: summary,
       migratedDeviceOverrides: migratedDeviceOverrides,
-      schemaVersion: '2026.12.2'
+      schemaVersion: '2026.12.3'
     };
   });
 }
@@ -311,6 +322,9 @@ function setupDatabase() {
   }
   if (!getAppSetting('max_devices_per_user', '')) {
     saveAppSetting('max_devices_per_user', String(CONFIG_DEFAULTS.MAX_DEVICES_PER_USER));
+  }
+  if (!getAppSetting('app_base_url', '')) {
+    saveAppSetting('app_base_url', CONFIG_DEFAULTS.DEFAULT_APP_URL);
   }
 
   Logger.log('=== SETUP DATABASE SELESAI ===');

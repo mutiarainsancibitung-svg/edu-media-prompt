@@ -1,8 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowLeft, UploadCloud, Save, LogOut, ShieldCheck, Image as ImageIcon } from 'lucide-react';
+import { ArrowLeft, UploadCloud, Save, LogOut, ShieldCheck, Image as ImageIcon, Globe, RotateCcw } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
-import { useBranding } from '../../context/BrandingContext';
+import {
+  useBranding,
+  DEFAULT_APP_BASE_URL,
+  normalizeAppBaseUrl,
+} from '../../context/BrandingContext';
 import { useToast } from '../../context/ToastContext';
 import { callBackend } from '../../services/apiClient';
 import BrandMark from '../../components/ui/BrandMark';
@@ -25,6 +29,7 @@ export default function AdminSettingsPage() {
   const [appName, setAppName] = useState(branding.appName || '');
   const [appTagline, setAppTagline] = useState(branding.appTagline || '');
   const [appCredit, setAppCredit] = useState(branding.appCredit || '');
+  const [appBaseUrl, setAppBaseUrl] = useState(branding.appBaseUrl || DEFAULT_APP_BASE_URL);
   const [maxDevicesPerUser, setMaxDevicesPerUser] = useState(
     String(branding.maxDevicesPerUser !== undefined ? branding.maxDevicesPerUser : 1)
   );
@@ -38,6 +43,7 @@ export default function AdminSettingsPage() {
     setAppName(branding.appName || '');
     setAppTagline(branding.appTagline || '');
     setAppCredit(branding.appCredit || '');
+    setAppBaseUrl(branding.appBaseUrl || DEFAULT_APP_BASE_URL);
     if (branding.maxDevicesPerUser !== undefined) {
       setMaxDevicesPerUser(String(branding.maxDevicesPerUser));
     }
@@ -79,6 +85,11 @@ export default function AdminSettingsPage() {
       setError('Nama aplikasi wajib diisi.');
       return;
     }
+    const cleanDomain = appBaseUrl.trim() ? normalizeAppBaseUrl(appBaseUrl.trim()) : DEFAULT_APP_BASE_URL;
+    if (!cleanDomain) {
+      setError('Format Domain / URL aplikasi tidak valid. Contoh: https://generatormedia.sditmutiarainsan.sch.id');
+      return;
+    }
 
     setSaving(true);
     try {
@@ -87,13 +98,15 @@ export default function AdminSettingsPage() {
         appName: appName.trim(),
         appTagline: appTagline.trim(),
         appCredit: appCredit.trim(),
+        appBaseUrl: cleanDomain,
         maxDevicesPerUser: Number(maxDevicesPerUser),
         removeLogo,
         logoUpload: removeLogo ? null : logoUpload,
       });
+      setAppBaseUrl(cleanDomain);
       await refreshBranding();
       setLogoUpload(null);
-      showToast(res.message || 'Pengaturan branding disimpan.');
+      showToast(res.message || 'Pengaturan branding & domain disimpan.');
     } catch (err) {
       setError(err.message || 'Gagal menyimpan pengaturan branding.');
     } finally {
@@ -138,10 +151,10 @@ export default function AdminSettingsPage() {
       <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 py-8 sm:py-10 space-y-8">
         <div className="text-center max-w-2xl mx-auto space-y-2">
           <h1 className="text-2xl sm:text-3xl font-black text-[#0F172A] tracking-tight">
-            Identitas &amp; <span className="text-[#2563EB]">Logo Aplikasi</span>
+            Identitas, <span className="text-[#2563EB]">Domain &amp; Logo Aplikasi</span>
           </h1>
           <p className="text-xs sm:text-sm text-[#475569]">
-            Logo yang diunggah disimpan ke Google Drive dan langsung diterapkan di seluruh portal pengguna maupun admin.
+            Atur domain resmi untuk seluruh tautan referral &amp; email sistem, sekaligus logo yang tersimpan aman di Google Drive.
           </p>
           <div className="w-10 h-0.5 bg-[#2563EB] mx-auto rounded-full pt-0.5" />
         </div>
@@ -163,6 +176,9 @@ export default function AdminSettingsPage() {
               <div className="min-w-0">
                 <div className="font-extrabold text-[#0F172A] truncate">{appName || 'Edu-Prompt Media'}</div>
                 <div className="text-xs text-[#64748B] truncate">{appTagline || 'Tagline aplikasi'}</div>
+                <div className="text-[11px] font-mono text-[#2563EB] truncate mt-0.5">
+                  {normalizeAppBaseUrl(appBaseUrl) || DEFAULT_APP_BASE_URL}
+                </div>
               </div>
             </div>
 
@@ -221,6 +237,46 @@ export default function AdminSettingsPage() {
                   <option value="5">5 Perangkat</option>
                   <option value="0">Tanpa Batas (Multi-Device Bebas)</option>
                 </SelectField>
+              </div>
+
+              <div className="rounded-2xl border border-[#BFDBFE] bg-[#EFF6FF]/70 p-4 sm:p-5 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 text-xs font-extrabold text-[#1E40AF]">
+                    <Globe className="w-4 h-4 text-[#2563EB]" />
+                    Domain / URL Web Utama Sistem
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setAppBaseUrl(DEFAULT_APP_BASE_URL)}
+                    className="inline-flex items-center gap-1 text-[11px] font-bold text-[#2563EB] hover:underline"
+                  >
+                    <RotateCcw className="w-3 h-3" />
+                    Reset ke Domain Default
+                  </button>
+                </div>
+
+                <InputField
+                  label="Domain Resmi Aplikasi (tanpa garis miring di akhir)"
+                  value={appBaseUrl}
+                  onChange={(e) => setAppBaseUrl(e.target.value)}
+                  placeholder={DEFAULT_APP_BASE_URL}
+                  hint="Ketika disimpan, semua link referral, email undangan kode, email verifikasi pembayaran, dan email reset sandi otomatis memakai domain ini."
+                />
+
+                <div className="rounded-xl border border-[#DCE6F3] bg-white px-3.5 py-2.5 text-[11px] text-[#475569] space-y-1">
+                  <div>
+                    <span className="font-bold text-[#0F172A]">Contoh Link Referral: </span>
+                    <span className="font-mono text-[#1D4ED8] break-all">
+                      {(normalizeAppBaseUrl(appBaseUrl) || DEFAULT_APP_BASE_URL)}/register?ref=MIMR-XXXX
+                    </span>
+                  </div>
+                  <div>
+                    <span className="font-bold text-[#0F172A]">Link Verifikasi Email: </span>
+                    <span className="font-mono text-[#1D4ED8] break-all">
+                      {(normalizeAppBaseUrl(appBaseUrl) || DEFAULT_APP_BASE_URL)}/verification
+                    </span>
+                  </div>
+                </div>
               </div>
 
               <div className="rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 sm:p-5 space-y-3">

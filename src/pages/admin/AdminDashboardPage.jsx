@@ -35,9 +35,14 @@ import {
   Wand2,
   ReceiptText,
   XCircle,
+  Globe,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
-import { useBranding } from '../../context/BrandingContext';
+import {
+  useBranding,
+  DEFAULT_APP_BASE_URL,
+  normalizeAppBaseUrl,
+} from '../../context/BrandingContext';
 import { useToast } from '../../context/ToastContext';
 import { callBackend } from '../../services/apiClient';
 import {
@@ -69,6 +74,7 @@ const DEVICE_LIMIT_CHOICES = [
 ];
 
 const EMPTY_DASHBOARD = {
+  appBaseUrl: DEFAULT_APP_BASE_URL,
   schemaStatus: { needsUpgrade: false, outdatedCount: 0, missingBySheet: {} },
   devicePolicy: { maxDevicesPerUser: 1, options: [1, 2, 3, 5, 0] },
   emailQuota: { available: false, remaining: null, checkedAt: '', status: 'unavailable', error: '' },
@@ -120,7 +126,7 @@ function toDatetimeLocalValue(wibStr) {
 
 export default function AdminDashboardPage() {
   const { adminAuth, getCredentials, logout } = useAuth();
-  const { refreshBranding } = useBranding();
+  const { branding, refreshBranding } = useBranding();
   const { showToast } = useToast();
   const navigate = useNavigate();
 
@@ -129,11 +135,24 @@ export default function AdminDashboardPage() {
   const [loading, setLoading] = useState(() => !initialCached);
   const [refreshing, setRefreshing] = useState(false);
 
-  // Kebijakan Device Global
+  // Kebijakan Device & Domain Web Utama
   const [selectedDeviceLimit, setSelectedDeviceLimit] = useState(() =>
     Number(initialCached?.devicePolicy?.maxDevicesPerUser ?? 1)
   );
   const [savingDevicePolicy, setSavingDevicePolicy] = useState(false);
+  const [domainInput, setDomainInput] = useState(
+    () =>
+      normalizeAppBaseUrl(initialCached?.appBaseUrl || branding.appBaseUrl) ||
+      DEFAULT_APP_BASE_URL
+  );
+  const [savingDomain, setSavingDomain] = useState(false);
+
+  const activeAppBaseUrl = useMemo(
+    () =>
+      normalizeAppBaseUrl(dashboard.appBaseUrl || branding.appBaseUrl) ||
+      DEFAULT_APP_BASE_URL,
+    [dashboard.appBaseUrl, branding.appBaseUrl]
+  );
 
   // Update Struktur Database
   const [upgradingDb, setUpgradingDb] = useState(false);
@@ -217,6 +236,10 @@ export default function AdminDashboardPage() {
         });
         if (res.data) {
           const nextData = {
+            appBaseUrl:
+              normalizeAppBaseUrl(res.data.appBaseUrl) ||
+              normalizeAppBaseUrl(branding.appBaseUrl) ||
+              DEFAULT_APP_BASE_URL,
             schemaStatus: res.data.schemaStatus || EMPTY_DASHBOARD.schemaStatus,
             devicePolicy: res.data.devicePolicy || { maxDevicesPerUser: 1, options: [1, 2, 3, 5, 0] },
             emailQuota: res.data.emailQuota || EMPTY_DASHBOARD.emailQuota,
@@ -228,6 +251,7 @@ export default function AdminDashboardPage() {
           };
           setDashboard(nextData);
           setSelectedDeviceLimit(Number(nextData.devicePolicy.maxDevicesPerUser ?? 1));
+          setDomainInput(nextData.appBaseUrl);
           writeCachedDashboard(nextData);
         }
       } catch (err) {
@@ -237,7 +261,7 @@ export default function AdminDashboardPage() {
         setRefreshing(false);
       }
     },
-    [getCredentials, showToast]
+    [getCredentials, showToast, branding.appBaseUrl]
   );
 
   useEffect(() => {
@@ -269,6 +293,40 @@ export default function AdminDashboardPage() {
       showToast(err.message || 'Gagal memperbarui struktur database.', 'error');
     } finally {
       setUpgradingDb(false);
+    }
+  };
+
+  const handleSaveDomainSetting = async (e) => {
+    if (e && e.preventDefault) e.preventDefault();
+    const normalized = domainInput.trim()
+      ? normalizeAppBaseUrl(domainInput.trim())
+      : DEFAULT_APP_BASE_URL;
+    if (!normalized) {
+      showToast(
+        'Format Domain tidak valid. Gunakan contoh: https://generatormedia.sditmutiarainsan.sch.id',
+        'error'
+      );
+      return;
+    }
+    setSavingDomain(true);
+    try {
+      const res = await callBackend('admin_update_settings', {
+        ...getCredentials('admin'),
+        appName: branding.appName || 'Edu-Prompt Media',
+        appTagline: branding.appTagline ?? 'by Sulthan Hadist',
+        appCredit: branding.appCredit ?? 'by Sulthan Hadist',
+        appBaseUrl: normalized,
+        maxDevicesPerUser: Number(dashboard.devicePolicy?.maxDevicesPerUser ?? 1),
+        removeLogo: false,
+        logoUpload: null,
+      });
+      setDomainInput(normalized);
+      showToast(res.message || `Domain aplikasi diperbarui ke ${normalized}.`);
+      await Promise.all([loadDashboard({ forceRefresh: true }), refreshBranding()]);
+    } catch (err) {
+      showToast(err.message || 'Gagal menyimpan pengaturan domain.', 'error');
+    } finally {
+      setSavingDomain(false);
     }
   };
 
@@ -306,7 +364,7 @@ export default function AdminDashboardPage() {
         maxDevices:
           manualForm.maxDevices === 'global' ? 'global' : Number(manualForm.maxDevices),
         sendEmail: manualForm.sendEmail,
-        appOrigin: window.location.origin,
+        appOrigin: activeAppBaseUrl,
       };
       const res = await callBackend('admin_create_user_manual', payload);
       setManualCreatedResult(res.data);
@@ -365,7 +423,7 @@ export default function AdminDashboardPage() {
           maxDevices: r.maxDevices,
         })),
         sendEmails: excelSendEmails,
-        appOrigin: window.location.origin,
+        appOrigin: activeAppBaseUrl,
       });
       setBulkUserResult(res.data);
       setExcelRows([]);
@@ -457,7 +515,7 @@ export default function AdminDashboardPage() {
         ...getCredentials('admin'),
         assignedEmail: singleEmail.trim(),
         expiresDays: Number(singleDays),
-        appOrigin: window.location.origin,
+        appOrigin: activeAppBaseUrl,
       });
       setCreatedSingle(res.data);
       setSingleEmail('');
@@ -478,7 +536,7 @@ export default function AdminDashboardPage() {
         ...getCredentials('admin'),
         bulkEmails,
         expiresDays: Number(bulkDays),
-        appOrigin: window.location.origin,
+        appOrigin: activeAppBaseUrl,
       });
       setBulkResult(res.data);
       setBulkEmails('');
@@ -495,11 +553,11 @@ export default function AdminDashboardPage() {
     setConfirmState({ open: true, variant: 'danger', ...config });
   };
 
-  const executeConfirm = async () => {
+  const executeConfirm = async (noteValue) => {
     if (!confirmState.onConfirm) return;
     setConfirmBusy(true);
     try {
-      await confirmState.onConfirm();
+      await confirmState.onConfirm(noteValue || '');
       setConfirmState((prev) => ({ ...prev, open: false }));
     } catch (err) {
       showToast(err.message || 'Operasi gagal dijalankan.', 'error');
@@ -606,7 +664,7 @@ export default function AdminDashboardPage() {
           <nav className="hidden md:flex items-center gap-6 text-xs font-extrabold">
             <span className="text-[#2563EB]">Dashboard</span>
             <Link to="/admin/settings" className="text-[#475569] hover:text-[#2563EB] transition-colors">
-              Branding &amp; Logo
+              Domain, Branding &amp; Logo
             </Link>
             <Link to="/" className="text-[#475569] hover:text-[#2563EB] transition-colors">
               Beranda Depan
@@ -749,8 +807,61 @@ export default function AdminDashboardPage() {
           </NoticeBanner>
         ) : null}
 
-        {/* PENGATURAN PERANGKAT (MULTI-DEVICE GLOBAL) */}
-        <section>
+        {/* PENGATURAN PERANGKAT & DOMAIN WEB UTAMA */}
+        <section className="space-y-6">
+          <Card animate delay={0.04} className="p-5 sm:p-6 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#E2E8F0] pb-4">
+              <div className="flex items-start sm:items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-[#EFF6FF] border border-[#BFDBFE] text-[#2563EB] flex items-center justify-center shrink-0">
+                  <Globe className="w-5 h-5" />
+                </div>
+                <div>
+                  <h2 className="text-base sm:text-lg font-black text-[#0F172A]">
+                    Pengaturan Domain Web Utama (Tautan Referral &amp; Email Sistem)
+                  </h2>
+                  <p className="text-xs text-[#64748B]">
+                    Saat disimpan, seluruh tautan referral pengguna, link pendaftaran undangan, reset sandi, dan verifikasi pembayaran otomatis mengikuti domain ini tanpa mengubah kode.
+                  </p>
+                </div>
+              </div>
+              <Badge tone="green" className="self-start sm:self-center shrink-0 font-mono">
+                {activeAppBaseUrl}
+              </Badge>
+            </div>
+
+            <form onSubmit={handleSaveDomainSetting} className="flex flex-col sm:flex-row sm:items-end gap-3">
+              <div className="flex-1">
+                <InputField
+                  label="URL / Domain Web Aktif"
+                  value={domainInput}
+                  onChange={(e) => setDomainInput(e.target.value)}
+                  placeholder={DEFAULT_APP_BASE_URL}
+                  hint={`Pratinjau Link Referral: ${(normalizeAppBaseUrl(domainInput) || activeAppBaseUrl)}/register?ref=MIMR-XXXX`}
+                />
+              </div>
+              <div className="flex items-center gap-2 shrink-0 sm:pb-5">
+                <Button
+                  type="button"
+                  variant="light"
+                  size="sm"
+                  onClick={() => setDomainInput(DEFAULT_APP_BASE_URL)}
+                >
+                  Default
+                </Button>
+                <Button
+                  type="submit"
+                  variant="primary"
+                  size="sm"
+                  icon={Globe}
+                  loading={savingDomain}
+                  loadingText="Menyimpan Domain..."
+                >
+                  Simpan Domain
+                </Button>
+              </div>
+            </form>
+          </Card>
+
           <Card animate delay={0.05} className="p-5 sm:p-6 space-y-5">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#E2E8F0] pb-4">
               <div className="flex items-start sm:items-center gap-3">
@@ -1488,7 +1599,7 @@ export default function AdminDashboardPage() {
                                       const res = await callBackend('admin_reset_password', {
                                         ...getCredentials('admin'),
                                         userId: u.id,
-                                        appOrigin: window.location.origin,
+                                        appOrigin: activeAppBaseUrl,
                                       });
                                       setResetResultModal({ open: true, data: res.data });
                                       showToast(res.message || 'Password sementara dibuat.');
@@ -1810,16 +1921,19 @@ export default function AdminDashboardPage() {
                                     icon={CheckCircle2}
                                     onClick={() =>
                                       runConfirmedAction({
-                                        title: 'Setujui Pembayaran',
-                                        message: `Tandai bukti pembayaran ${item.fullName} (${item.email}) sebagai valid?`,
-                                        confirmLabel: 'Setujui',
+                                        title: 'Setujui Pembayaran & Kirim Email',
+                                        message: `Tandai bukti pembayaran ${item.fullName} (${item.email}) sebagai DITERIMA dan kirim email konfirmasi ke pengguna?`,
+                                        confirmLabel: 'Setujui & Kirim Email',
                                         variant: 'emerald',
-                                        onConfirm: async () => {
+                                        noteLabel: 'Catatan untuk Pendaftar (Opsional)',
+                                        notePlaceholder: 'Contoh: Pembayaran terverifikasi. Silakan lanjutkan login menggunakan akun Anda.',
+                                        onConfirm: async (note) => {
                                           const res = await callBackend('admin_review_payment_verification', {
                                             ...getCredentials('admin'),
                                             verificationId: item.id,
                                             status: 'approved',
-                                            appOrigin: window.location.origin,
+                                            adminNote: note || '',
+                                            appOrigin: activeAppBaseUrl,
                                           });
                                           showToast(
                                             res.message || 'Pembayaran disetujui.',
@@ -1839,16 +1953,19 @@ export default function AdminDashboardPage() {
                                     icon={XCircle}
                                     onClick={() =>
                                       runConfirmedAction({
-                                        title: 'Tolak Pengajuan',
-                                        message: `Tolak pengajuan pembayaran ${item.fullName} (${item.email})?`,
-                                        confirmLabel: 'Tolak',
+                                        title: 'Tolak Pengajuan & Kirim Email',
+                                        message: `Tolak pengajuan pembayaran ${item.fullName} (${item.email}) dan kirim notifikasi penolakan ke email pengguna?`,
+                                        confirmLabel: 'Tolak & Kirim Email',
                                         variant: 'danger',
-                                        onConfirm: async () => {
+                                        noteLabel: 'Alasan Penolakan / Catatan (Dikirim ke Email User)',
+                                        notePlaceholder: 'Contoh: Bukti transfer belum jelas atau nominal belum sesuai.',
+                                        onConfirm: async (note) => {
                                           const res = await callBackend('admin_review_payment_verification', {
                                             ...getCredentials('admin'),
                                             verificationId: item.id,
                                             status: 'rejected',
-                                            appOrigin: window.location.origin,
+                                            adminNote: note || '',
+                                            appOrigin: activeAppBaseUrl,
                                           });
                                           showToast(
                                             res.message || 'Pengajuan ditolak.',
@@ -1863,39 +1980,45 @@ export default function AdminDashboardPage() {
                                     Tolak
                                   </Button>
                                 </div>
-                              ) : item.decisionEmailSent ? (
-                                <div className="text-right text-[11px] font-bold text-emerald-700">Email keputusan terkirim</div>
                               ) : (
-                                <Button
-                                  size="xs"
-                                  variant="soft"
-                                  icon={MailCheck}
-                                  onClick={() =>
-                                    runConfirmedAction({
-                                      title: 'Kirim Ulang Email Keputusan',
-                                      message: `Kirim ulang email status ${statusLabel.toLowerCase()} kepada ${item.email}?`,
-                                      confirmLabel: 'Kirim Ulang',
-                                      variant: 'primary',
-                                      onConfirm: async () => {
-                                        const res = await callBackend('admin_review_payment_verification', {
-                                          ...getCredentials('admin'),
-                                          verificationId: item.id,
-                                          status: item.status,
-                                          adminNote: item.adminNote || '',
-                                          appOrigin: window.location.origin,
-                                        });
-                                        showToast(
-                                          res.message || 'Email keputusan diproses.',
-                                          res.data?.emailSent ? 'success' : 'error',
-                                          5200
-                                        );
-                                        await loadDashboard({ forceRefresh: true });
-                                      },
-                                    })
-                                  }
-                                >
-                                  Kirim Ulang Email
-                                </Button>
+                                <div className="flex flex-col items-end gap-1.5">
+                                  {item.decisionEmailSent ? (
+                                    <div className="text-right text-[11px] font-bold text-emerald-700">Email keputusan terkirim</div>
+                                  ) : null}
+                                  <Button
+                                    size="xs"
+                                    variant="soft"
+                                    icon={MailCheck}
+                                    onClick={() =>
+                                      runConfirmedAction({
+                                        title: 'Kirim Ulang Email Keputusan',
+                                        message: `Kirim ulang email status ${statusLabel.toLowerCase()} kepada ${item.email}?`,
+                                        confirmLabel: 'Kirim Ulang',
+                                        variant: 'primary',
+                                        noteLabel: 'Catatan Admin untuk Email (Opsional)',
+                                        notePlaceholder: 'Tulis catatan tambahan jika perlu...',
+                                        defaultNote: item.adminNote || '',
+                                        onConfirm: async (note) => {
+                                          const res = await callBackend('admin_review_payment_verification', {
+                                            ...getCredentials('admin'),
+                                            verificationId: item.id,
+                                            status: item.status,
+                                            adminNote: note !== undefined ? note : item.adminNote || '',
+                                            appOrigin: activeAppBaseUrl,
+                                          });
+                                          showToast(
+                                            res.message || 'Email keputusan diproses.',
+                                            res.data?.emailSent ? 'success' : 'error',
+                                            5200
+                                          );
+                                          await loadDashboard({ forceRefresh: true });
+                                        },
+                                      })
+                                    }
+                                  >
+                                    {item.decisionEmailSent ? 'Kirim Ulang' : 'Kirim Ulang Email'}
+                                  </Button>
+                                </div>
                               )}
                             </td>
                           </tr>
@@ -2265,6 +2388,10 @@ export default function AdminDashboardPage() {
         message={confirmState.message}
         confirmLabel={confirmState.confirmLabel}
         confirmVariant={confirmState.variant}
+        noteLabel={confirmState.noteLabel || ''}
+        notePlaceholder={confirmState.notePlaceholder || ''}
+        defaultNote={confirmState.defaultNote || ''}
+        noteRequired={!!confirmState.noteRequired}
         loading={confirmBusy}
       />
     </div>

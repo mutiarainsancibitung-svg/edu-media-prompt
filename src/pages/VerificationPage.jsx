@@ -189,7 +189,7 @@ export default function VerificationPage() {
                   </p>
                 </div>
                 <NoticeBanner type="info">
-                  Admin akan memeriksa data dan bukti pembayaran atas nama <strong>{submitted.fullName}</strong>.
+                  Admin akan memeriksa data dan bukti pembayaran atas nama <strong>{submitted.fullName}</strong>. Setelah diverifikasi (diterima atau ditolak), notifikasi hasil keputusan akan langsung dikirimkan ke email <strong>{submitted.email}</strong>.
                 </NoticeBanner>
                 <Button variant="light" onClick={() => window.location.reload()}>
                   Kirim Pengajuan Lain

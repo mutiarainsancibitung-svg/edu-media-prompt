@@ -116,6 +116,7 @@ function handleAdminReviewPaymentVerification(payload) {
         adminNote: adminNote,
         reviewedAt: reviewedAt,
         appName: getAppSetting('app_name', CONFIG_DEFAULTS.DEFAULT_APP_NAME),
+        loginUrl: baseUrl ? baseUrl + '/login' : '',
         verificationUrl: baseUrl ? baseUrl + '/verification' : ''
       });
       emailSent = true;

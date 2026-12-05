@@ -200,6 +200,7 @@ function handleAdminDashboard(payload) {
 
     return jsonOk({
       admin: sanitizeUserPayload(auth.user, 0),
+      appBaseUrl: getAllowedAppBaseUrl('', settingsMap),
       schemaStatus: schemaStatus,
       devicePolicy: {
         maxDevicesPerUser: globalDeviceLimit,
@@ -276,7 +277,7 @@ function handleAdminCreateCode(payload) {
       var registrationUrl = baseUrl && assignedEmail
         ? baseUrl + '/register?email=' + encodeURIComponent(assignedEmail) + '&code=' + encodeURIComponent(code)
         : '';
-      var verificationUrl = baseUrl ? baseUrl + '/verfication' : '';
+      var verificationUrl = baseUrl ? baseUrl + '/verification' : '';
       var emailSent = false;
       var emailError = '';
       if (assignedEmail) {
@@ -405,7 +406,7 @@ function handleAdminCreateBulkCodes(payload) {
       }
 
       var baseUrl = getAllowedAppBaseUrl(payload.appOrigin);
-      var verificationUrl = baseUrl ? baseUrl + '/verfication' : '';
+      var verificationUrl = baseUrl ? baseUrl + '/verification' : '';
       var appName = getAppSetting('app_name', CONFIG_DEFAULTS.DEFAULT_APP_NAME);
       var remainingQuota = 100;
       try {
@@ -1456,6 +1457,22 @@ function handleAdminUpdateSettings(payload) {
     var newName = String(payload.appName || '').trim();
     var newTagline = String(payload.appTagline || '').trim();
     var newCredit = String(payload.appCredit || '').trim();
+    var hasDomainInput = payload.appBaseUrl !== undefined && payload.appBaseUrl !== null;
+    var rawAppBaseUrl = hasDomainInput ? String(payload.appBaseUrl).trim() : '';
+    var resolvedBaseUrl = '';
+    if (hasDomainInput) {
+      if (!rawAppBaseUrl) {
+        resolvedBaseUrl = CONFIG_DEFAULTS.DEFAULT_APP_URL;
+      } else {
+        resolvedBaseUrl = normalizeAppBaseUrl(rawAppBaseUrl);
+        if (!resolvedBaseUrl) {
+          return jsonError(
+            'VALIDATION_ERROR',
+            'Format Domain / URL aplikasi tidak valid. Contoh: https://generatormedia.sditmutiarainsan.sch.id'
+          );
+        }
+      }
+    }
     var removeLogo = !!payload.removeLogo;
     var logoUpload = payload.logoUpload || null; // { base64, mimeType, filename }
 
@@ -1497,6 +1514,13 @@ function handleAdminUpdateSettings(payload) {
       saveAppSetting('app_logo_drive_id', savedDriveId);
       saveAppSetting('app_logo_url', savedLogoUrl);
 
+      if (hasDomainInput) {
+        saveAppSetting('app_base_url', resolvedBaseUrl);
+        setScriptProp('APP_BASE_URL', resolvedBaseUrl);
+      } else {
+        resolvedBaseUrl = getAllowedAppBaseUrl('', getAllAppSettingsMap());
+      }
+
       var savedDeviceLimit = getGlobalDeviceLimit();
       if (payload.maxDevicesPerUser !== undefined && payload.maxDevicesPerUser !== null && String(payload.maxDevicesPerUser).trim() !== '') {
         var parsedLimit = normalizeDeviceLimit(payload.maxDevicesPerUser, -1);
@@ -1510,6 +1534,7 @@ function handleAdminUpdateSettings(payload) {
         app_name: newName,
         app_tagline: newTagline,
         app_credit: newCredit,
+        app_base_url: resolvedBaseUrl,
         logo_changed: logoChanged,
         logo_removed: removeLogo && !(logoUpload && logoUpload.base64),
         max_devices_per_user: savedDeviceLimit
@@ -1519,10 +1544,11 @@ function handleAdminUpdateSettings(payload) {
         appName: newName,
         appTagline: newTagline,
         appCredit: newCredit,
+        appBaseUrl: resolvedBaseUrl,
         appLogoUrl: savedLogoUrl,
         appLogoFileName: savedFileName,
         maxDevicesPerUser: savedDeviceLimit
-      }, 'Pengaturan aplikasi berhasil disimpan ke Google Sheets & Google Drive.');
+      }, 'Pengaturan aplikasi & domain berhasil disimpan ke Google Sheets & Google Drive.');
     });
   } catch (err) {
     return jsonError(err.code || 'ERROR', err.message || 'Gagal menyimpan pengaturan aplikasi.');

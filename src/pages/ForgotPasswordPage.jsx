@@ -2,6 +2,11 @@ import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { MailCheck, Send, ArrowLeft } from 'lucide-react';
 import { callBackend } from '../services/apiClient';
+import {
+  useBranding,
+  DEFAULT_APP_BASE_URL,
+  normalizeAppBaseUrl,
+} from '../context/BrandingContext';
 import { useToast } from '../context/ToastContext';
 import AuthShell from '../components/auth/AuthShell';
 import { InputField } from '../components/ui/FormFields';
@@ -9,6 +14,7 @@ import Button from '../components/ui/Button';
 import NoticeBanner from '../components/ui/NoticeBanner';
 
 export default function ForgotPasswordPage() {
+  const { branding } = useBranding();
   const { showToast } = useToast();
   const [email, setEmail] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -22,7 +28,7 @@ export default function ForgotPasswordPage() {
     try {
       const res = await callBackend('request_password_reset', {
         email,
-        appOrigin: window.location.origin,
+        appOrigin: normalizeAppBaseUrl(branding.appBaseUrl) || DEFAULT_APP_BASE_URL,
       });
       setSentMessage(
         res.message ||

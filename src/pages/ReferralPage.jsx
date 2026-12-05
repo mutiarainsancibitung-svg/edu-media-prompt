@@ -2,6 +2,11 @@ import React, { useEffect, useState } from 'react';
 import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import { Copy, Check, ArrowLeft, LogOut, Users, Share2, ExternalLink } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import {
+  useBranding,
+  DEFAULT_APP_BASE_URL,
+  normalizeAppBaseUrl,
+} from '../context/BrandingContext';
 import { useToast } from '../context/ToastContext';
 import { callBackend } from '../services/apiClient';
 import AuthShell from '../components/auth/AuthShell';
@@ -13,6 +18,7 @@ export default function ReferralPage() {
   const isWelcome = searchParams.get('welcome') === '1';
 
   const { userAuth, getCredentials, logout } = useAuth();
+  const { branding } = useBranding();
   const { showToast } = useToast();
 
   const [referralData, setReferralData] = useState(null);
@@ -42,7 +48,8 @@ export default function ReferralPage() {
 
   const code = referralData?.referralCode || userAuth.user.referralCode || '-';
   const count = referralData?.referralCount ?? userAuth.user.referralCount ?? 0;
-  const shareUrl = `${window.location.origin}/register?ref=${encodeURIComponent(code)}`;
+  const shareBaseUrl = normalizeAppBaseUrl(branding.appBaseUrl) || DEFAULT_APP_BASE_URL;
+  const shareUrl = `${shareBaseUrl}/register?ref=${encodeURIComponent(code)}`;
 
   const handleCopy = async (text, key, label) => {
     try {
@@ -120,7 +127,7 @@ export default function ReferralPage() {
             <div>
               <h2 className="text-base font-extrabold text-[#0F172A]">Bagikan tautan pendaftaran</h2>
               <p className="text-xs text-[#64748B] mt-0.5">
-                Tautan ini akan mengisi kode referral secara otomatis pada formulir pendaftaran.
+                Tautan ini menggunakan domain resmi (<span className="font-mono text-[#1D4ED8]">{shareBaseUrl}</span>) dan otomatis mengisi kode referral di formulir pendaftaran.
               </p>
             </div>
           </div>

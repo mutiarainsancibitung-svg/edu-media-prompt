@@ -16,7 +16,8 @@ var CONFIG_DEFAULTS = {
   PAYMENT_PROOF_SUBFOLDER_NAME: 'Bukti_Pembayaran',
   DEFAULT_APP_NAME: 'Edu-Prompt Media',
   DEFAULT_APP_TAGLINE: 'by Sulthan Hadist',
-  DEFAULT_APP_CREDIT: 'by Sulthan Hadist'
+  DEFAULT_APP_CREDIT: 'by Sulthan Hadist',
+  DEFAULT_APP_URL: 'https://generatormedia.sditmutiarainsan.sch.id'
 };
 
 var _MEM_SPREADSHEET = null;
@@ -191,16 +192,44 @@ function getResetExpiryMinutes() {
   return isNaN(mins) || mins < 5 ? CONFIG_DEFAULTS.RESET_EXPIRY_MINUTES : mins;
 }
 
-function getAllowedAppBaseUrl(requestedOrigin) {
-  var configured = getScriptProp('APP_BASE_URL', '');
-  if (configured) {
-    return configured.replace(/\/+$/, '');
+function normalizeAppBaseUrl(rawUrl) {
+  var val = String(rawUrl || '').trim();
+  if (!val) return '';
+  if (!/^https?:\/\//i.test(val)) {
+    val = 'https://' + val;
   }
-  var origin = String(requestedOrigin || '').trim();
-  if (/^https?:\/\/[a-zA-Z0-9.\-:]+$/.test(origin)) {
+  var m = val.match(/^(https?:\/\/[a-zA-Z0-9.-]+(?::\d+)?)(?:\/.*)?$/);
+  if (!m) return '';
+  return m[1].toLowerCase();
+}
+
+function getAllowedAppBaseUrl(requestedOrigin, settingsMap) {
+  var configuredInDb = '';
+  if (settingsMap && typeof settingsMap === 'object' && settingsMap.app_base_url) {
+    configuredInDb = normalizeAppBaseUrl(settingsMap.app_base_url);
+  } else if (typeof getAppSetting === 'function') {
+    configuredInDb = normalizeAppBaseUrl(getAppSetting('app_base_url', ''));
+  }
+  if (configuredInDb) {
+    return configuredInDb;
+  }
+
+  var configuredProp = normalizeAppBaseUrl(getScriptProp('APP_BASE_URL', ''));
+  if (configuredProp && configuredProp.indexOf('.pages.dev') === -1) {
+    return configuredProp;
+  }
+
+  var origin = normalizeAppBaseUrl(requestedOrigin);
+  if (
+    origin &&
+    origin.indexOf('.pages.dev') === -1 &&
+    origin.indexOf('localhost') === -1 &&
+    origin.indexOf('127.0.0.1') === -1
+  ) {
     return origin;
   }
-  return '';
+
+  return normalizeAppBaseUrl(CONFIG_DEFAULTS.DEFAULT_APP_URL) || 'https://generatormedia.sditmutiarainsan.sch.id';
 }
 
 function nowDate() {
