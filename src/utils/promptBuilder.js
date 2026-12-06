@@ -1074,12 +1074,11 @@ export function generateFinalPrompt(state) {
 
     if (state.sumberIdeFamily100 === 'Buat Ide Sendiri') {
       const jmlSoal = (state.jumlahSoalFamily100 || '').trim() || '10';
-      const poinStr = (state.family100PoinList || '').trim() || '100, 80, 60, 40, 20';
-      const tim1 = (state.family100Tim1 || '').trim() || 'TIM 1';
-      const tim2 = (state.family100Tim2 || '').trim() || 'TIM 2';
-      const logoUrl = (state.family100LogoUrl || '').trim() || defaultLogoUrl;
+      const poinStr = '100, 80, 60, 40, 20';
+      const tim1 = 'TIM 1';
+      const tim2 = 'TIM 2';
+      const logoUrl = defaultLogoUrl;
       const overlayDurasi =
-        (state.family100OverlayDuration || '').trim() ||
         '± 1,4 detik untuk benar, ± 1,1 detik untuk salah, ± 2 detik untuk salah ketiga';
       const mapelDanKelas =
         state.jenjangKategori === 'Perguruan Tinggi'
