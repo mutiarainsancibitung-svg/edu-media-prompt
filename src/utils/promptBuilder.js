@@ -323,6 +323,10 @@ function getEngineAdapterInstruction(targetAI, jenisMedia, state) {
     return `Berikan panduan desain Canva yang rinci untuk ${media}: struktur halaman/komponen, hierarki teks, teks final, palet, elemen visual, dan kata kunci elemen Canva dalam bahasa Inggris.`;
   }
 
+  if (media === 'Family 100' && state?.sumberIdeFamily100 === 'Buat Ide Sendiri' && (engine.family === 'general' || engine.family === 'code')) {
+    return 'SPESIFIKASI SERAGAM LINTAS ENGINE (WAJIB IDENTIK): Eksekusi persis seluruh Bagian 1 sampai Bagian 7 Master Prompt Family 100 di atas sebagai SATU file HTML mandiri (HTML+CSS+JS) tanpa mengubah palet warna :root, layout arena 3 kolom, panel kontrol guru, tombol Musik ON/OFF dan Efek ON/OFF, overlay ✔/✖ otomatis satu layar, pencocokan kata kunci anti-negasi, maupun konstanta BANK. Semua tombol dan kontrol wajib benar-benar berfungsi, tanpa placeholder, tanpa API key frontend, dan tanpa mengurangi komponen apa pun. Laporkan pengujian manual secara jujur tanpa mengklaim telah menjalankan atau mendengar audio di perangkat.';
+  }
+
   if (engine.family === 'code') {
     if (media === 'Storybook')
       return 'Buat buku digital interaktif berbasis HTML/CSS/JavaScript dengan cover, halaman terpisah, navigasi maju/mundur, indikator halaman, teks cerita, area ilustrasi per halaman, lembar kontinuitas karakter, dan tampilan cetak. Jangan gabungkan semua halaman menjadi satu gambar.';
@@ -1064,21 +1068,101 @@ export function generateFinalPrompt(state) {
     prompt = buildStage4TournamentGamePrompt(state);
   } else if (state.jenisMedia === 'Family 100') {
     const mapelStr = mapelFinal || 'Pendidikan Pancasila';
-    const kelasStr = state.jenjang || 'Kelas V';
-    const topikStr = state.topik || 'Norma';
-    const logoUrl = 'https://static.wikia.nocookie.net/logopedia/images/2/24/New_Family_100.png/revision/latest?cb=20260105140911';
+    const kelasStr = state.jenjang || 'Kelas 6';
+    const topikStr = state.topik || 'Aturan, hak, dan kewajiban di rumah serta sekolah';
+    const defaultLogoUrl = 'https://static.wikia.nocookie.net/logopedia/images/2/24/New_Family_100.png/revision/latest?cb=20260105140911';
 
     if (state.sumberIdeFamily100 === 'Buat Ide Sendiri') {
-      const jmlSoal = state.jumlahSoalFamily100 || '10';
+      const jmlSoal = (state.jumlahSoalFamily100 || '').trim() || '10';
+      const poinStr = (state.family100PoinList || '').trim() || '100, 80, 60, 40, 20';
+      const tim1 = (state.family100Tim1 || '').trim() || 'TIM 1';
+      const tim2 = (state.family100Tim2 || '').trim() || 'TIM 2';
+      const logoUrl = (state.family100LogoUrl || '').trim() || defaultLogoUrl;
+      const overlayDurasi =
+        (state.family100OverlayDuration || '').trim() ||
+        '± 1,4 detik untuk benar, ± 1,1 detik untuk salah, ± 2 detik untuk salah ketiga';
+      const mapelDanKelas =
+        state.jenjangKategori === 'Perguruan Tinggi'
+          ? `${mapelStr} (${state.programPerguruanTinggi || 'Perguruan Tinggi'} ${kelasStr})`
+          : `${mapelStr} ${kelasStr}`;
+      const tujuanLine = (state.tujuan || '').trim()
+        ? `- Tujuan pembelajaran: [${state.tujuan.trim()}]\n`
+        : '';
       const cakupanStr = (state.detailCakupanFamily100 || '').trim()
-        ? `Cakupan materi mencakup:\n${state.detailCakupanFamily100.split('\n').map((l) => `* ${l}`).join('\n')}`
-        : `Cakupan materi disesuaikan dengan kurikulum untuk topik ${topikStr}.`;
+        ? `Cakupan sub-materi soal wajib meliputi:\n${state.detailCakupanFamily100
+            .split('\n')
+            .map((l) => l.trim())
+            .filter(Boolean)
+            .map((l) => `- ${l}`)
+            .join('\n')}\n`
+        : '';
+      const platformDisplay = String(state.targetAI || 'Claude').trim() || 'Claude';
 
-      prompt = `Peran: Bertindaklah sebagai Full-Stack Web Developer dan desainer UI/UX media pembelajaran interaktif profesional.\n\nTugas: Buatlah aplikasi game kuis web interaktif Family 100 berbasis Single File HTML (HTML, CSS, dan JS terintegrasi) untuk mata pelajaran [${mapelStr} ${kelasStr}] dengan topik [${topikStr}]. Game dirancang presisi untuk dimainkan di kelas via proyektor/IFP, di mana 2 tim bertanding dan guru bertindak sebagai operator.\n\nDESAIN VISUAL HARUS SANGAT PRESISI & PERSIS SAMA DENGAN SPESIFIKASI LAYOUT BERIKUT:\n\n1. Tema Warna & Styling CSS (:root)\n* Background game: Gradasi radial & linear biru elektrik malam gelap (#06104d ke #1038b6) dengan gridlines tipis transparan dan aksen lingkaran emas di latar belakang.\n* Palet Warna Utama: Navy (#07175d), Blue (#123fd3), Gold (#ffc928), Cream/Kuning Muda (#fffced), Red (#ff3d4f).\n* Font Family: "Fira Sans", sans-serif dan "Space Mono", monospace untuk angka/skor.\n\n2. Header Atas (.topbar)\n* Terdiri dari 3 bagian sejajar (Kiri - Tengah - Kanan):\n  - KIRI: Logo Family 100 di dalam kotak transparan rounded, menggunakan tag <img> dengan URL:\n    "${logoUrl}" (fallback onerror="this.style.display='none'").\n  - TENGAH: Header Judul [FAMILY 100 – ${mapelStr.toUpperCase()} ${kelasStr.toUpperCase()}] huruf besar tebal warna putih, dan di bawahnya terdapat pill badge rounded berlatar hitam/biru tua [TEMA: ${topikStr.toUpperCase()}] warna teks emas.\n  - KANAN: Box "SOAL" berpemberitahuan nomor soal (#questionNumber) bergaya "1 / ${jmlSoal}" warna emas Space Mono di dalam box rounded border tipis.\n\n3. Arena Utama Kuis (Layout 3 Kolom)\n* KIRI (Panel Tim 1):\n  - Saat tim aktif/sedang bermain, tampilkan pill badge kuning terang [SEDANG BERMAIN] dengan teks hitam tebal di bagian paling atas panel.\n  - Border panel tim aktif menyala bercahaya dengan emas tebal (#ffc928) dan efek glow emas bertingkat.\n  - Nama Tim: "TIM 1", Sub-label "SKOR", Skor angka 3D besar warna emas (misal "0"), Sub-label "KESALAHAN", dan 3 bulatan simbol kesalahan (❌ ❌ ❌).\n* TENGAH (Papan Utama Kuis):\n  - Rounded container besar berborder tebal emas (#ffc928) dengan inner glow biru bercahaya.\n  - Bagian atas papan: Teks pertanyaan tebal warna putih centered.\n  - Bagian bawah papan: 5 kartu jawaban stacked mendatar. Setiap kartu memuat lingkaran nomor urut (1, 2, 3, 4, 5) di kiri, teks jawaban di tengah (tersembunyi sebelum dibuka), dan poin (100, 80, 60, 40, 20) di kanan.\n  - Kartu jawaban memiliki efek animasi 3D Flip (rotateX) saat jawaban berhasil ditebak.\n* KANAN (Panel Tim 2):\n  - Struktur sama persis dengan Tim 1. Saat tidak aktif, border tidak menyala tebal emas dan pill [SEDANG BERMAIN] disembunyikan.\n\n4. Panel Kontrol Operator Guru (Bagian Bawah Layar)\n* Label "KONTROL GURU" tebal warna putih di sebelah kiri.\n* White Input Box: Kolom teks (#answerInput) dengan placeholder "Ketik jawaban peserta di sini...".\n* Dropdown Select: Opsi manual jawaban ("Jawaban 1", "Jawaban 2", ... "Jawaban 5").\n* Tombol Cari (Cek), [Cek / Benar Manual], [Salah / ❌], [Ganti Tim], [Reset X], [Buka Semua], [Soal Berikutnya], [Reset Game].\n\n5. LOGIKA ATURAN KHUSUS:\n* OTOMATIS GANTI TIM SAAT 3X SALAH (3 strikes).\n* TOMBOL MANUAL GANTI TIM TETAP ADA.\n* Web Audio API sintetis bawaan tanpa CDN.\n* Overlay Silang Merah (❌) Raksasa dan Modal Kemenangan.\n\n6. Bank Soal\nSediakan ${jmlSoal} soal materi ${mapelStr} ${kelasStr} (${topikStr}), masing-masing memiliki 5 jawaban survei bernilai poin (100, 80, 60, 40, 20) beserta keyword matching.\n${cakupanStr}\n\nOutput yang Diharapkan:\nBerikan KODE LENGKAP UTUH TANPA TERPOTONG DALAM 1 FILE HTML (.html) mandiri yang siap dijalankan langsung di browser.`;
+      prompt = `Peran: Bertindaklah sebagai Full-Stack Web Developer dan desainer UI/UX media pembelajaran interaktif profesional.
+Tugas: Buatlah aplikasi game kuis web interaktif Family 100 berbasis single file HTML (HTML, CSS, dan JS terintegrasi). Game dimainkan di kelas lewat proyektor atau IFP: 2 tim bertanding dan guru bertindak sebagai operator.
+
+1. Isian
+- Mata pelajaran dan kelas: [${mapelDanKelas}]
+- Topik: [${topikStr}]
+${tujuanLine}- Jumlah soal: [${jmlSoal}], masing-masing 5 jawaban bernilai [${poinStr}] poin
+- Nama tim: [${tim1}] dan [${tim2}]
+- URL logo: [${logoUrl}]
+- Durasi tanda ✔/✖ satu layar: [${overlayDurasi}]
+
+2. Desain visual (harus presisi)
+- Tema dan CSS (:root). Latar radial dan linear biru elektrik malam gelap (#06104d ke #1038b6) dengan gridlines tipis transparan dan aksen lingkaran emas. Palet: Navy #07175d, Blue #123fd3, Gold #ffc928, Cream #fffced, Red #ff3d4f. Font: "Fira Sans", sans-serif dan "Space Mono", monospace untuk angka dan skor.
+- Header (.topbar), tiga bagian sejajar:
+  * Kiri: logo Family 100 dalam kotak transparan rounded, tag <img> dengan URL logo di atas dan onerror="this.style.display='none'". Sediakan teks cadangan "FAMILY 100" yang muncul saat logo gagal dimuat.
+  * Tengah: judul huruf besar tebal putih [FAMILY 100 – ${mapelDanKelas.toUpperCase()}], di bawahnya pill badge rounded berlatar biru tua/hitam dengan teks emas [TEMA: ${topikStr.toUpperCase()}].
+  * Kanan: box "SOAL" berisi nomor soal (#questionNumber) bergaya "1 / ${jmlSoal}", Space Mono emas, border tipis rounded.
+- Arena utama, tiga kolom:
+  * Kiri (Panel ${tim1}): saat aktif, pill kuning terang "SEDANG BERMAIN" berteks hitam tebal di paling atas; border emas tebal #ffc928 dengan glow emas bertingkat. Isi panel: nama tim (${tim1}), label "SKOR", skor 3D besar emas, label "KESALAHAN", dan 3 bulatan ❌.
+  * Tengah (papan kuis): container rounded besar berborder emas tebal dengan inner glow biru. Bagian atas: teks pertanyaan tebal putih di tengah. Bagian bawah: 5 kartu jawaban bertumpuk mendatar, masing-masing berisi lingkaran nomor di kiri, teks jawaban di tengah (tersembunyi sebelum dibuka), dan poin (${poinStr}) di kanan. Kartu memakai animasi 3D flip (rotateX) saat jawaban tertebak.
+  * Kanan (Panel ${tim2}): struktur sama dengan ${tim1}. Saat tidak aktif, border tidak menyala dan pill "SEDANG BERMAIN" disembunyikan.
+- Panel Kontrol Guru (bawah layar). Label "KONTROL GURU" tebal putih di kiri. Kolom teks putih #answerInput dengan placeholder "Ketik jawaban peserta di sini...", dropdown manual "Jawaban 1" sampai "Jawaban 5", lalu tombol: Cari (Cek), Cek / Benar Manual, Salah / ❌, Ganti Tim, Reset X, Buka Semua, Soal Berikutnya, Reset Game. Tambahkan dua tombol kecil di pojok kanan bawah panel: Musik ON/OFF dan Efek ON/OFF.
+
+3. Logika permainan
+- Cek jawaban otomatis dengan tanda satu layar:
+  * Jawaban cocok dengan kata kunci: kartu terbuka dengan flip, poin masuk ke tim aktif, lalu muncul overlay hijau satu layar dengan ✔ raksasa dan tulisan "BENAR! Tim X +poin", disertai efek suara benar.
+  * Jawaban tidak cocok, atau jawaban yang sudah terbuka diucapkan lagi: otomatis dihitung salah. Tambahkan satu tanda kesalahan, tampilkan overlay merah satu layar dengan ✖ raksasa, disertai efek suara salah. Jangan hanya menampilkan teks status.
+  * Tombol Cek / Benar Manual lewat dropdown juga menampilkan overlay ✔. Tombol Salah / ❌ menampilkan overlay ✖ yang sama.
+  * Selama overlay tampil, semua kontrol terkunci agar tidak terjadi klik ganda. Setelah overlay hilang, fokus kembali ke kolom jawaban (#answerInput).
+  * Jika satu jawaban cocok dengan lebih dari satu kartu, jangan menebak: tampilkan pesan agar guru memilih lewat dropdown.
+- Giliran dan kesalahan:
+  * Otomatis ganti tim saat 3 kali salah (3 strikes). Tombol manual Ganti Tim tetap ada. Tim yang mendapat giliran dan masih memiliki 3 tanda kesalahan dimulai dari 0.
+  * Reset X menghapus tanda kesalahan kedua tim. Tim pembuka bergantian di setiap soal.
+  * Buka Semua membuka seluruh kartu tanpa menambah skor.
+  * Soal Berikutnya dan Reset Game memerlukan klik dua kali (tombol berubah jadi "Klik lagi" selama 3 detik) agar tidak tertekan tanpa sengaja. Soal Berikutnya tidak meminta konfirmasi jika semua kartu sudah terbuka. Di soal terakhir, tombol berubah menjadi "Lihat Pemenang".
+  * Modal kemenangan menampilkan pemenang atau "HASIL SERI", skor kedua tim, confetti, dan tombol Main Lagi serta Tutup. Kontrol di belakang modal dinonaktifkan.
+- Pencocokan kata kunci:
+  * Normalisasi teks (huruf kecil, buang tanda baca). Setiap jawaban memiliki daftar kata kunci. Kata negasi (tidak, jangan, bukan, dan sejenisnya) tidak boleh membuat "tidak belajar" cocok dengan "belajar". Prioritaskan kata kunci terpanjang yang cocok.
+
+4. Audio (Web Audio API sintetis, tanpa CDN dan tanpa file suara)
+- Musik pengiring berupa loop ceria buatan sendiri (bas, arpeggio, melodi, hi-hat tipis) dengan volume pelan. Tombol "Musik: ON/OFF" menyalakan dan mematikannya. Karena browser memblokir suara sebelum ada klik, default-nya OFF.
+- Musik berhenti saat modal pemenang tampil dan menyala lagi setelah modal ditutup atau game diulang, jika masih ON.
+- Efek suara benar: bunyi "ting-ting-tiing" naik yang ceria. Efek suara salah: bunyi buzzer "bzzzt-bzzzt" yang turun. Efek lain: ganti tim, buka semua, dan kemenangan.
+- Tombol "Efek: ON/OFF" mematikan semua efek. Jika audio tidak tersedia di perangkat, game tetap berjalan tanpa error.
+
+5. Bank soal
+- Sediakan [${jmlSoal}] soal materi [${mapelDanKelas}] dengan topik [${topikStr}]. Tiap soal memiliki 5 jawaban survei bernilai [${poinStr}] poin beserta kata kunci.
+${cakupanStr}- Cakupan materi disesuaikan dengan kurikulum${(state.tujuan || '').trim() ? ` serta tujuan pembelajaran (${state.tujuan.trim()})` : ''}. Simpan bank soal sebagai satu konstanta (misalnya BANK) di bagian atas skrip agar guru mudah mengedit soal, jawaban, dan kata kunci. Pastikan setiap teks jawaban resmi cocok dengan kata kuncinya sendiri.
+
+6. Responsif dan aksesibilitas
+- Dirancang untuk layar penuh 16:9 (proyektor atau IFP) tanpa scroll, dengan ukuran huruf dan kartu yang menyesuaikan lewat clamp(). Pada layar sempit atau ponsel, layout boleh bertumpuk dan di-scroll.
+- Teks jawaban tidak boleh terpotong di ukuran 1920×1080, 1280×720, 1024×768, dan ponsel.
+- Gunakan aria-live untuk pesan status, aria-label pada kontrol, focus ring yang jelas, dan hormati prefers-reduced-motion.
+
+7. Format keluaran dan validasi akhir
+- Platform tujuan: ${platformDisplay}. Jenis media: Family 100. Keluarkan KODE LENGKAP UTUH TANPA TERPOTONG dalam 1 file HTML mandiri yang siap dibuka langsung di browser.
+- Semua kontrol harus benar-benar berfungsi. Jangan memakai tombol palsu, placeholder sebagai fitur final, atau API key di frontend.
+- Dependensi eksternal hanya logo dan Google Fonts, masing-masing dengan fallback, dan sebutkan hal itu dalam penjelasan.
+- Sertakan kondisi reset dan selesai yang konsisten, serta logika keadaan (state) yang rapi.
+- Laporkan pengujian manual secara jujur. Jangan mengklaim telah menjalankan pengujian, mendengar suara, atau memeriksa perangkat yang sebenarnya tidak dilakukan.
+- Jika ada batasan platform, nyatakan secara singkat dan berikan keluaran pendamping terdekat.`;
     } else {
       const jenisBabak = state.jenisBabakFamily100 || 'Turnamen Lengkap (Face-Off → Head-to-Head)';
       const kesulitan = state.tingkatKesulitanFamily100 || 'Sedang';
-      prompt = `Peran: Bertindaklah sebagai Full-Stack Web Developer dan desainer game edukasi interaktif profesional.\n\nTugas: Buatlah aplikasi game kuis web interaktif Family 100 berbasis Single File HTML (HTML, CSS, dan JS terintegrasi) berdasarkan ide format "${jenisBabak}" dengan tingkat kesulitan "${kesulitan}" untuk mata pelajaran [${mapelStr} ${kelasStr} - ${topikStr}]. Game dirancang untuk dimainkan oleh 2 tim di kelas dengan guru sebagai operator.\n\n1. Identitas Visual & Header Game\n* Logo Game (WAJIB): tag <img> URL "${logoUrl}" (fallback onerror="this.style.display='none'").\n* Header Utama: Logo Family 100, Judul [FAMILY 100: ${mapelStr.toUpperCase()} ${kelasStr.toUpperCase()}], Babak (${jenisBabak}), dan Informasi Skor Tim.\n* Tema Visual: ${gaya}\n\n2. Konsep Babak & Aturan Game (${jenisBabak})\n* Format Babak: ${jenisBabak} (Tingkat Kesulitan: ${kesulitan}).\n* Setiap soal survei memiliki 5 jawaban bernilai poin bertingkat (100, 80, 60, 40, 20 poin).\n* Tampilan Papan Survei: 5 kotak dengan efek flip 3D.\n* Panel Tim 1 & Tim 2 dengan akumulasi skor dan 3 strikes ❌ otomatis ganti tim + tombol manual [Ganti Tim].\n\n3. Sistem Kontrol Operator Guru & Bank Soal\n* Panel Kontrol Guru lengkap dengan Fuzzy Matching, Web Audio API, overlay ❌, dan modal pemenang.\n* Sediakan bank soal berkualitas sesuai materi ${mapelStr} ${kelasStr} - ${topikStr} tingkat ${kesulitan}.\n\n4. Output\nBerikan kode lengkap dalam 1 file .html mandiri tanpa dependensi luar.`;
+      prompt = `Peran: Bertindaklah sebagai Full-Stack Web Developer dan desainer game edukasi interaktif profesional.\n\nTugas: Buatlah aplikasi game kuis web interaktif Family 100 berbasis Single File HTML (HTML, CSS, dan JS terintegrasi) berdasarkan ide format "${jenisBabak}" dengan tingkat kesulitan "${kesulitan}" untuk mata pelajaran [${mapelStr} ${kelasStr} - ${topikStr}]. Game dirancang untuk dimainkan oleh 2 tim di kelas dengan guru sebagai operator.\n\n1. Identitas Visual & Header Game\n* Logo Game (WAJIB): tag <img> URL "${defaultLogoUrl}" (fallback onerror="this.style.display='none'").\n* Header Utama: Logo Family 100, Judul [FAMILY 100: ${mapelStr.toUpperCase()} ${kelasStr.toUpperCase()}], Babak (${jenisBabak}), dan Informasi Skor Tim.\n* Tema Visual: ${gaya}\n\n2. Konsep Babak & Aturan Game (${jenisBabak})\n* Format Babak: ${jenisBabak} (Tingkat Kesulitan: ${kesulitan}).\n* Setiap soal survei memiliki 5 jawaban bernilai poin bertingkat (100, 80, 60, 40, 20 poin).\n* Tampilan Papan Survei: 5 kotak dengan efek flip 3D.\n* Panel Tim 1 & Tim 2 dengan akumulasi skor dan 3 strikes ❌ otomatis ganti tim + tombol manual [Ganti Tim].\n\n3. Sistem Kontrol Operator Guru & Bank Soal\n* Panel Kontrol Guru lengkap dengan Fuzzy Matching, Web Audio API, overlay ❌, dan modal pemenang.\n* Sediakan bank soal berkualitas sesuai materi ${mapelStr} ${kelasStr} - ${topikStr} tingkat ${kesulitan}.\n\n4. Output\nBerikan kode lengkap dalam 1 file .html mandiri tanpa dependensi luar.`;
     }
     if (catatan) prompt += `\n\nCatatan Tambahan Khusus: ${catatan}`;
   } else if (state.jenisMedia === 'Media untuk IFP') {

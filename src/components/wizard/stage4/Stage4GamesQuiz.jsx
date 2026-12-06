@@ -368,51 +368,94 @@ export default function Stage4GamesQuiz({ state, updateState, onOpenAISettings }
 
         {isCustom ? (
           <div className="space-y-4">
-            <InputField
-              label="Jumlah Soal Survei"
-              type="number"
-              min={1}
-              max={30}
-              value={state.jumlahSoalFamily100}
-              onChange={(e) => updateState({ jumlahSoalFamily100: e.target.value })}
-              placeholder="cth: 10"
-            />
+            <div className="rounded-xl border border-[#BFDBFE] bg-[#EFF6FF]/75 px-3.5 py-2.5 text-xs text-[#1E40AF] leading-relaxed">
+              <strong>Master Prompt Terstandar Lintas Engine AI:</strong> Menggunakan desain biru-emas presisi (`:root`), overlay ✔/✖ satu layar otomatis, musik &amp; efek suara Web Audio API ON/OFF, validasi kata kunci anti-negasi, dan konstanta <code className="font-mono font-bold">BANK</code> sehingga keluaran seragam di Claude, ChatGPT, Gemini, Canva Code, maupun Z.ai.
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <InputField
+                label="Jumlah Soal Survei"
+                type="number"
+                min={1}
+                max={30}
+                value={state.jumlahSoalFamily100}
+                onChange={(e) => updateState({ jumlahSoalFamily100: e.target.value })}
+                placeholder="cth: 10"
+              />
+              <InputField
+                label="Nilai 5 Jawaban per Soal (Opsional)"
+                value={state.family100PoinList ?? '100, 80, 60, 40, 20'}
+                onChange={(e) => updateState({ family100PoinList: e.target.value })}
+                placeholder="100, 80, 60, 40, 20"
+              />
+              <InputField
+                label="Nama Tim 1 (Opsional)"
+                value={state.family100Tim1 ?? 'TIM 1'}
+                onChange={(e) => updateState({ family100Tim1: e.target.value })}
+                placeholder="TIM 1"
+              />
+              <InputField
+                label="Nama Tim 2 (Opsional)"
+                value={state.family100Tim2 ?? 'TIM 2'}
+                onChange={(e) => updateState({ family100Tim2: e.target.value })}
+                placeholder="TIM 2"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <InputField
+                label="URL Logo Family 100 (Opsional)"
+                value={state.family100LogoUrl ?? 'https://static.wikia.nocookie.net/logopedia/images/2/24/New_Family_100.png/revision/latest?cb=20260105140911'}
+                onChange={(e) => updateState({ family100LogoUrl: e.target.value })}
+                placeholder="https://..."
+                hint='Jika gagal dimuat, teks cadangan "FAMILY 100" tampil otomatis.'
+              />
+              <InputField
+                label="Durasi Tanda ✔/✖ Satu Layar (Opsional)"
+                value={state.family100OverlayDuration ?? '± 1,4 detik untuk benar, ± 1,1 detik untuk salah, ± 2 detik untuk salah ketiga'}
+                onChange={(e) => updateState({ family100OverlayDuration: e.target.value })}
+                placeholder="± 1,4 detik untuk benar, ± 1,1 detik untuk salah, ± 2 detik untuk salah ketiga"
+              />
+            </div>
+
             <TextareaField
               label="Sub-Materi Soal & Cakupan Bahasan"
               rows={4}
               value={state.detailCakupanFamily100}
               onChange={(e) => updateState({ detailCakupanFamily100: e.target.value })}
               placeholder="Tuliskan rincian sub-topik yang ingin masuk ke papan survei (satu topik per baris)..."
-              hint="Isi secara manual sesuai materi inti yang ingin diujikan di kelas."
+              hint="Isi secara manual sesuai materi inti yang ingin diujikan di kelas (opsional; jika kosong akan disesuaikan kurikulum)."
             />
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <SelectField
-              label="Format Babak Famili 100"
-              value={state.jenisBabakFamily100}
-              onChange={(e) => updateState({ jenisBabakFamily100: e.target.value })}
-            >
-              <option value="Turnamen Lengkap (Face-Off → Head-to-Head)">Turnamen Lengkap (Face-Off → Head-to-Head)</option>
-              <option value="Babak Pemanasan (Single Point)">Babak Pemanasan (Single Point)</option>
-              <option value="Babak Poin Ganda (Double Point)">Babak Poin Ganda (Double Point)</option>
-              <option value="Babak Jackpot / Bonus Uang Poin">Babak Jackpot / Bonus Poin</option>
-            </SelectField>
-            <SelectField
-              label="Tingkat Kesulitan"
-              value={state.tingkatKesulitanFamily100}
-              onChange={(e) => updateState({ tingkatKesulitanFamily100: e.target.value })}
-            >
-              {DIFFICULTY_OPTIONS.map((opt) => (
-                <option key={opt} value={opt}>
-                  {opt}
-                </option>
-              ))}
-            </SelectField>
-          </div>
-        )}
+          <>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <SelectField
+                label="Format Babak Famili 100"
+                value={state.jenisBabakFamily100}
+                onChange={(e) => updateState({ jenisBabakFamily100: e.target.value })}
+              >
+                <option value="Turnamen Lengkap (Face-Off → Head-to-Head)">Turnamen Lengkap (Face-Off → Head-to-Head)</option>
+                <option value="Babak Pemanasan (Single Point)">Babak Pemanasan (Single Point)</option>
+                <option value="Babak Poin Ganda (Double Point)">Babak Poin Ganda (Double Point)</option>
+                <option value="Babak Jackpot / Bonus Uang Poin">Babak Jackpot / Bonus Poin</option>
+              </SelectField>
+              <SelectField
+                label="Tingkat Kesulitan"
+                value={state.tingkatKesulitanFamily100}
+                onChange={(e) => updateState({ tingkatKesulitanFamily100: e.target.value })}
+              >
+                {DIFFICULTY_OPTIONS.map((opt) => (
+                  <option key={opt} value={opt}>
+                    {opt}
+                  </option>
+                ))}
+              </SelectField>
+            </div>
 
-        <VisualStyleSelect label="Tema Visual Panggung" value={state.gaya} onChange={(v) => updateState({ gaya: v })} />
+            <VisualStyleSelect label="Tema Visual Panggung" value={state.gaya} onChange={(v) => updateState({ gaya: v })} />
+          </>
+        )}
       </div>
     );
   }
